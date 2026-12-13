@@ -51,7 +51,7 @@ export default function CompactRecordingPage() {
             </span>
           </div>
         ) : (
-          <span className="text-small font-semibold text-text">Transcript AI</span>
+          <span className="text-small font-semibold text-text">Relay</span>
         )}
 
         <div className="ml-auto no-drag flex items-center gap-1.5">

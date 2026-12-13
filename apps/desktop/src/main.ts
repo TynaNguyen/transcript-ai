@@ -277,11 +277,11 @@ function toggleCompactWindow() {
 
 function createTray() {
   tray = new Tray(createTrayIconImage())
-  tray.setToolTip('Transcript AI — Click to record')
+  tray.setToolTip('Relay: click to record')
 
   const menu = Menu.buildFromTemplate([
     { label: 'Start Recording', click: toggleCompactWindow },
-    { label: 'Open Transcript AI', click: () => showMainWindow() },
+    { label: 'Open Relay', click: () => showMainWindow() },
     { type: 'separator' },
     { label: 'Quit', click: () => { tray?.destroy(); tray = null; stopServer(); app.quit() } },
   ])
@@ -312,7 +312,7 @@ function setupAutoUpdater() {
     dialog.showMessageBox({
       type: 'info',
       title: 'Update ready',
-      message: 'A new version of Transcript AI has been downloaded.',
+      message: 'A new version of Relay has been downloaded.',
       detail: 'Restart the app now to apply the update.',
       buttons: ['Restart & Update', 'Later'],
       defaultId: 0,
@@ -339,7 +339,7 @@ app.whenReady().then(async () => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     console.error('[desktop] Startup failed:', msg)
-    dialog.showErrorBox('Transcript AI — Startup Error', msg)
+    dialog.showErrorBox('Relay: startup error', msg)
     app.quit()
   }
 

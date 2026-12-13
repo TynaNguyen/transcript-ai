@@ -1,6 +1,8 @@
-# Transcript AI
+# Relay
 
-Record meetings, import videos/PDFs/web pages — get instant transcripts, summaries, and meeting minutes. Powered by your own Gemini API key.
+<img src="apps/desktop/build/icon.png" alt="Relay icon" width="96" />
+
+Speech in, text out. Record meetings, import videos/PDFs/web pages — get instant transcripts, summaries, and meeting minutes. Powered by your own Gemini API key.
 
 ## Download
 
@@ -15,7 +17,7 @@ Record meetings, import videos/PDFs/web pages — get instant transcripts, summa
 
 ## Features
 
-- **Live recording** — real-time transcript with speaker detection, auto-translate
+- **Live recording** — real-time transcript, sentence-by-sentence translation (Vietnamese, English, French), pause, change language mid-meeting
 - **Import sources** — YouTube, PDF, website, video/audio files
 - **AI reports** — meeting minutes, action items, key takeaways
 - **Chat** — ask questions about the transcript
@@ -26,8 +28,9 @@ Record meetings, import videos/PDFs/web pages — get instant transcripts, summa
 - **Desktop:** Electron (macOS · Windows · Linux)
 - **Frontend:** React + Vite + Tailwind
 - **Backend:** Hono + WebSocket (runs locally inside the app)
-- **STT:** AssemblyAI / Deepgram / Gemini STT (your choice)
-- **LLM:** Google Gemini 2.5 Flash
+- **STT:** AssemblyAI STT-3.7 (English, French), Gemini 3.5 Transcribe (Vietnamese)
+- **LLM:** Google Gemini 3.8 Flash
+- **Interface:** English, Tiếng Việt, Français
 
 ---
 
@@ -60,7 +63,7 @@ git push && git push --tags
 
 ```bash
 # Open your terminal and type this to bypass the gatekeeper
-xattr -cr "/Applications/Transcript AI.app"
+xattr -cr "/Applications/Relay.app"
 ```
 
 

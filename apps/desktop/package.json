@@ -1,7 +1,7 @@
 {
   "name": "transcript-ai-desktop",
-  "version": "1.2.0",
-  "description": "Transcript AI — native desktop app",
+  "version": "1.3.0",
+  "description": "Relay: live meeting transcripts and translation (Vietnamese, English, French)",
   "homepage": "https://github.com/TynaNguyen/transcript-ai",
   "author": {
     "name": "Tyna Nguyen",
@@ -29,7 +29,7 @@
   },
   "build": {
     "appId": "com.transcriptai.desktop",
-    "productName": "Transcript AI",
+    "productName": "Relay",
     "directories": {
       "output": "release"
     },
@@ -51,10 +51,18 @@
       {
         "from": "../../.env",
         "to": ".env"
+      },
+      {
+        "from": "build",
+        "to": ".",
+        "filter": [
+          "trayIconTemplate*.png"
+        ]
       }
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "entitlements": "build/entitlements.mac.plist",
       "hardenedRuntime": true,
@@ -75,6 +83,7 @@
       ]
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis"
       ]

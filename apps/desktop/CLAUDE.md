@@ -81,10 +81,11 @@ GitHub Actions (`.github/workflows/release.yml`) trigger khi push tag `v*`:
 **Nhắc user sau khi release:**
 - Auto-update **không hoạt động** trên macOS chưa code sign → bảo user tải DMG thủ công:
   - `https://github.com/TynaNguyen/transcript-ai/releases`
-  - Mac M1/M2/M3 → `Transcript-AI-x.x.x-arm64.dmg`
-  - Mac Intel → `Transcript-AI-x.x.x.dmg`
-  - Windows → `Transcript-AI-Setup-x.x.x.exe`
-- Nếu macOS báo **"app bị hỏng"** → `xattr -cr "/Applications/Transcript AI.app"`
+  - Mac M1/M2/M3 → `Relay-x.x.x-arm64.dmg`
+  - Mac Intel → `Relay-x.x.x.dmg`
+  - Windows → `Relay-Setup-x.x.x.exe`
+- Nếu macOS báo **"app bị hỏng"** → `xattr -cr "/Applications/Relay.app"`
+- App đổi tên từ Transcript AI sang Relay ở v1.3.0. `appId` (`com.transcriptai.desktop`) và thư mục dữ liệu `~/.transcript-ai/` giữ nguyên: đổi chúng sẽ làm auto-update và dữ liệu cũ của user bị mất
 
 ---
 
