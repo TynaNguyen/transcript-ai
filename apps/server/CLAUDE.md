@@ -26,7 +26,7 @@ frontend → tích lũy trong ReportPage state → hiển thị card ở đầu 
 2. `api/client.ts`: thêm `llmUsage?: LLMUsage` vào response type
 3. `ReportPage.tsx`: gọi `addUsage(result.llmUsage)` sau khi nhận response
 
-**STT cost — KHÔNG hiển thị:** AssemblyAI ≈ $0.37/hr, Gemini STT ≈ $0.06/hr. Không có token count chính xác.
+**STT cost — KHÔNG hiển thị:** AssemblyAI STT-3.7 batch $0.21/hr, STT-3.7 Realtime-Agent $0.45/hr (live recording dùng cả hai vì Stop chạy lại batch), Gemini STT ≈ $0.06/hr. Không có token count chính xác.
 
 ---
 
@@ -72,6 +72,7 @@ PUT  /api/settings   → AppSettings (nhận partial patch, trả về full sett
 export interface AppSettings {
   apiKeys: { gemini: string; assemblyai: string; deepgram: string; gladia: string }
   sttProvider: 'assemblyai' | 'deepgram' | 'gemini' | 'gladia'
+  sttKeyterms: string[]   // tên riêng/thuật ngữ cho AssemblyAI, tối đa STT_KEYTERMS_MAX
   liveRecording: {
     defaultSourceLang: string | null
     defaultTranslateLang: 'en' | 'fr' | 'vi' | null

@@ -147,7 +147,11 @@ export interface TranslateResponse {
     targetLang: Language;
 }
 export type ExportFormat = 'md' | 'docx' | 'pdf';
-export type SttProvider = 'assemblyai' | 'deepgram' | 'gemini' | 'gladia';
+export type SttProvider = 'assemblyai' | 'deepgram' | 'gemini' | 'gladia' | 'gemini-transcribe';
+/** Spoken languages that can have their own STT provider */
+export type SttLanguage = 'vi' | 'en' | 'fr';
+/** Language of the app's buttons and labels (not the spoken language) */
+export type UiLanguage = 'en' | 'vi' | 'fr';
 export interface AppSettings {
     apiKeys: {
         gemini: string;
@@ -156,6 +160,14 @@ export interface AppSettings {
         gladia: string;
     };
     sttProvider: SttProvider;
+    /** Provider per spoken language; a language not listed uses sttProvider */
+    sttLanguageProviders: Partial<Record<SttLanguage, SttProvider>>;
+    uiLanguage: UiLanguage;
+    /**
+     * Words the speech-to-text should expect: people, projects, product and domain terms.
+     * Helps most with accented or fast speech. Used by AssemblyAI only.
+     */
+    sttKeyterms: string[];
     liveRecording: {
         /** Language code for STT input, null = auto-detect */
         defaultSourceLang: string | null;

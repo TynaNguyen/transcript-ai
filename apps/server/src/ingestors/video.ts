@@ -46,11 +46,11 @@ export async function ingestVideo(sessionId: string, filePath: string): Promise<
 
   await waitForFile(uploadRes.file.name)
 
-  // 2. Extract transcript via Gemini — use 2.0-flash, not 2.5 (thinking model, too slow for extraction)
-  // gemini-2.5-flash with thinking disabled — fast extraction, no thinking tokens overhead
+  // 2. Extract transcript via Gemini
   const model = geminiClient.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    generationConfig: { thinkingConfig: { thinkingBudget: 0 } } as object,
+    model: config.geminiModel,
+    // Gemini 3.x: thinkingLevel replaces thinkingBudget; 'minimal' keeps extraction fast
+    generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } as object,
   })
 
   const result = await model.generateContent([

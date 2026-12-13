@@ -13,6 +13,7 @@ import { WebSocketServer } from 'ws'
 import { readFile, stat } from 'fs/promises'
 import { join, extname } from 'path'
 import { config } from './config.js'
+import { STT_MAX_SPEAKERS } from '@transcript/shared'
 import { handleLiveSession } from './routes/ws.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { reportRoutes } from './routes/report.js'
@@ -114,8 +115,15 @@ wss.on('connection', (ws, req) => {
   if (req.url?.startsWith('/ws/live')) {
     const url = new URL(req.url, 'http://localhost')
     const lang = url.searchParams.get('lang') ?? undefined
-    console.warn('[WS] new connection, lang:', lang ?? 'auto-detect')
-    void handleLiveSession(ws, lang)
+    const speakers = Number(url.searchParams.get('speakers'))
+    const speakersExpected = Number.isInteger(speakers) && speakers >= 1 && speakers <= STT_MAX_SPEAKERS
+      ? speakers
+      : undefined
+    console.warn('[WS] new connection, lang:', lang ?? 'auto-detect', 'speakers:', speakersExpected ?? 'auto')
+    void handleLiveSession(ws, {
+      ...(lang !== undefined && { languageCode: lang }),
+      ...(speakersExpected !== undefined && { speakersExpected }),
+    })
   } else {
     ws.close(1008, 'Unknown endpoint')
   }

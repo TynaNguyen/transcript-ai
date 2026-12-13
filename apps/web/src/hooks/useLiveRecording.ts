@@ -11,6 +11,7 @@ import { config } from '../config.js'
 import type { PartialTranscript, TranscriptSegment, SessionCostSummary } from '@transcript/shared'
 import { WS_RECONNECT_DELAY_MS, WS_MAX_RECONNECT_ATTEMPTS, STT_SAMPLE_RATE } from '@transcript/shared'
 import { api } from '../api/client.js'
+import { splitFinishedSentences } from './sentence-pieces.js'
 
 export type RecordingStatus = 'idle' | 'recording' | 'processing' | 'done' | 'error'
 
@@ -20,7 +21,7 @@ export interface LiveTranscriptLine {
   text: string
   isFinal: boolean
   start?: number
-  translation?: string    // bản dịch (nếu đã dịch xong)
+  translation?: string    // bản dịch (ghép từ các câu đã dịch xong)
   translating?: boolean   // đang chờ dịch
 }
 
@@ -38,6 +39,11 @@ interface UseLiveRecordingReturn {
   setTranslateLang: (lang: 'en' | 'fr' | 'vi' | null) => void
   sourceLang: string | null
   setSourceLang: (lang: string | null) => void
+  /** Number of people speaking, null = let the model decide */
+  speakersExpected: number | null
+  setSpeakersExpected: (n: number | null) => void
+  isPaused: boolean
+  togglePause: () => void
   startRecording: () => Promise<void>
   stopRecording: () => void
   downloadAudio: () => void
@@ -64,6 +70,9 @@ function downsample(buffer: Float32Array, fromRate: number, toRate: number): Flo
   }
   return result
 }
+
+/** How many previous sentences go with each live translation as context */
+const TRANSLATION_CONTEXT_SENTENCES = 2
 
 interface UseLiveRecordingOptions {
   initialSourceLang?: string | null
@@ -92,9 +101,36 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
   const sourceLangRef = useRef<string | null>(initialSourceLang)
 
   function handleSetSourceLang(lang: string | null) {
+    if (lang === sourceLangRef.current) return
     sourceLangRef.current = lang
     setSourceLang(lang)
+    // Mid-session: close the line being spoken, then ask the server to restart listening
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      closeOpenLine()
+      sendWS('set_language', lang)
+    }
   }
+  const [speakersExpected, setSpeakersExpected] = useState<number | null>(null)
+  const speakersExpectedRef = useRef<number | null>(null)
+
+  function handleSetSpeakersExpected(n: number | null) {
+    speakersExpectedRef.current = n
+    setSpeakersExpected(n)
+  }
+
+  // Pause: audio keeps flowing to the realtime STT as silence (keeps the session alive),
+  // MediaRecorder pauses so the paused part is not in the final transcript, timer stops.
+  const [isPaused, setIsPaused] = useState(false)
+  const isPausedRef = useRef(false)
+  const pausedTotalMsRef = useRef(0)
+  const pauseStartedAtRef = useRef(0)
+
+  /** Seconds recorded so far, not counting paused time */
+  function elapsedSeconds(): number {
+    const pausedNow = isPausedRef.current ? Date.now() - pauseStartedAtRef.current : 0
+    return Math.floor((Date.now() - startTimeRef.current - pausedTotalMsRef.current - pausedNow) / 1000)
+  }
+
   const localChunksRef = useRef<Blob[]>([])
 
   const wsRef = useRef<WebSocket | null>(null)
@@ -115,23 +151,90 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     setTranslateLang(lang)
   }
 
-  // Dịch 1 câu final và cập nhật line đó trong state
-  function translateLine(lineId: string, text: string, lang: 'en' | 'fr' | 'vi') {
-    console.log(`[TRANSLATE] → ${lang}: "${text.slice(0, 60)}"`)
-    api.translate.segment(text, lang)
+  // ── Live lines, sentence by sentence ────────────────────────────────────────
+  // Some providers keep one utterance open for 20+ seconds. Each finished sentence
+  // becomes its own fixed line (translated once); only the sentence still being
+  // spoken stays in the last, growing line.
+  /** id of the line still being spoken */
+  const openLineIdRef = useRef<string | null>(null)
+  /** Text currently shown in the open line */
+  const openTextRef = useRef('')
+  /** How many sentences of the current utterance are already shown as finished lines.
+   *  Counting sentences (not characters) means small word fixes in earlier sentences
+   *  don't make us show those sentences twice. */
+  const shownSentencesRef = useRef(0)
+  const lastTextLengthRef = useRef(0)
+
+  function newLineId(): string {
+    return `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+  }
+
+  /** Last finished sentences, sent with each translation so a cut sentence keeps its meaning */
+  const recentSentencesRef = useRef<string[]>([])
+
+  function translateLine(lineId: string, text: string) {
+    const context = recentSentencesRef.current.slice(-TRANSLATION_CONTEXT_SENTENCES)
+    recentSentencesRef.current = [...context, text]
+    const lang = translateLangRef.current
+    if (!lang) return
+    api.translate.segment(text, lang, context)
       .then(({ translation }) => {
-        console.log(`[TRANSLATE] ✓ "${translation.slice(0, 60)}"`)
-        setLines((prev) => prev.map((l) =>
-          l.id === lineId ? { ...l, translation, translating: false } : l,
-        ))
+        setLines((prev) => prev.map((l) => (l.id === lineId ? { ...l, translation, translating: false } : l)))
       })
       .catch((err) => {
         console.error('[TRANSLATE] ✗', err)
-        // Non-fatal: ẩn spinner, giữ nguyên câu gốc
-        setLines((prev) => prev.map((l) =>
-          l.id === lineId ? { ...l, translating: false } : l,
-        ))
+        setLines((prev) => prev.map((l) => (l.id === lineId ? { ...l, translating: false } : l)))
       })
+  }
+
+  /** Freeze the line still being spoken (used when the spoken language changes) */
+  function closeOpenLine() {
+    const openId = openLineIdRef.current
+    const text = openTextRef.current.trim()
+    openLineIdRef.current = null
+    openTextRef.current = ''
+    shownSentencesRef.current = 0
+    lastTextLengthRef.current = 0
+    if (!openId) return
+    const translating = Boolean(text && translateLangRef.current)
+    setLines((prev) => prev.map((l) => (l.id === openId ? { ...l, isFinal: true, translating } : l)))
+    if (text) translateLine(openId, text)
+  }
+
+  function handlePartial(partial: PartialTranscript) {
+    // Text much shorter than before = the provider started a new utterance
+    if (partial.text.length < lastTextLengthRef.current / 2) shownSentencesRef.current = 0
+    lastTextLengthRef.current = partial.text.length
+
+    const all = splitFinishedSentences(partial.text, partial.isFinal)
+    const finished = all.finished.slice(shownSentencesRef.current)
+    const tail = all.tail
+    shownSentencesRef.current = partial.isFinal ? 0 : all.finished.length
+    if (partial.isFinal) lastTextLengthRef.current = 0
+
+    const willTranslate = translateLangRef.current !== null
+    const finishedLines: LiveTranscriptLine[] = finished.map((text, i) => ({
+      id: newLineId(),
+      speaker: partial.speaker ?? 'Speaker 1',
+      text,
+      isFinal: true,
+      ...(i === 0 && partial.start != null && { start: partial.start }),
+      ...(willTranslate && { translating: true }),
+    }))
+
+    const openId = openLineIdRef.current
+    const nextOpenId = partial.isFinal || !tail ? null : (openId ?? newLineId())
+    openLineIdRef.current = nextOpenId
+    openTextRef.current = nextOpenId ? tail : ''
+
+    setLines((prev) => {
+      const withoutOpen = openId ? prev.filter((l) => l.id !== openId) : prev
+      const openLine: LiveTranscriptLine[] = nextOpenId
+        ? [{ id: nextOpenId, speaker: partial.speaker ?? 'Speaker 1', text: tail, isFinal: false }]
+        : []
+      return [...withoutOpen, ...finishedLines, ...openLine]
+    })
+    for (const line of finishedLines) translateLine(line.id, line.text)
   }
 
   useEffect(() => () => cleanup(), [])
@@ -160,8 +263,11 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
       for (let i = attemptsLeft; i > 0; i--) {
         try {
           return await new Promise<WebSocket>((resolve, reject) => {
-            const langParam = sourceLangRef.current ? `?lang=${sourceLangRef.current}` : ''
-            const sock = new WebSocket(`${config.wsUrl}/ws/live${langParam}`)
+            const params = new URLSearchParams()
+            if (sourceLangRef.current) params.set('lang', sourceLangRef.current)
+            if (speakersExpectedRef.current) params.set('speakers', String(speakersExpectedRef.current))
+            const query = params.toString() ? `?${params.toString()}` : ''
+            const sock = new WebSocket(`${config.wsUrl}/ws/live${query}`)
             const t = setTimeout(() => reject(new Error('WebSocket timeout')), 5000)
             sock.onopen = () => { clearTimeout(t); resolve(sock) }
             sock.onerror = () => { clearTimeout(t); reject(new Error('connect failed')) }
@@ -188,45 +294,7 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
               setSessionId(data.sessionId)
             }
             if (data.text) {
-              const partial = data as PartialTranscript
-              setLines((prev) => {
-                const last = prev[prev.length - 1]
-                const lineId = `p-${Date.now()}`
-
-                if (last && !last.isFinal) {
-                  // Câu vừa trở thành final → kick off translation
-                  const needsTranslation = partial.isFinal && !last.isFinal && translateLangRef.current
-                  if (needsTranslation) {
-                    const lang = translateLangRef.current!
-                    setTimeout(() => translateLine(last.id, partial.text, lang), 0)
-                  }
-                  const updated: LiveTranscriptLine = {
-                    id: last.id,
-                    speaker: partial.speaker ?? last.speaker,
-                    text: partial.text,
-                    isFinal: partial.isFinal,
-                    ...(partial.start != null && { start: partial.start }),
-                    ...(needsTranslation && { translating: true }),
-                  }
-                  return [...prev.slice(0, -1), updated]
-                }
-
-                // Câu mới
-                const needsTranslation = partial.isFinal && translateLangRef.current
-                if (needsTranslation) {
-                  const lang = translateLangRef.current!
-                  setTimeout(() => translateLine(lineId, partial.text, lang), 0)
-                }
-                const newLine: LiveTranscriptLine = {
-                  id: lineId,
-                  speaker: partial.speaker ?? 'Speaker 1',
-                  text: partial.text,
-                  isFinal: partial.isFinal,
-                  ...(partial.start != null && { start: partial.start }),
-                  ...(needsTranslation && { translating: true }),
-                }
-                return [...prev, newLine]
-              })
+              handlePartial(data as PartialTranscript)
             }
           }
 
@@ -271,17 +339,26 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     try {
       setStatus('recording')
       setLines([])
+      openLineIdRef.current = null
+      shownSentencesRef.current = 0
+      lastTextLengthRef.current = 0
+      recentSentencesRef.current = []
       setDuration(0)
       setRecordedDuration(0)
       setErrorMessage(null)
       setSessionCost(null)
       localChunksRef.current = []
       startTimeRef.current = Date.now()
+      pausedTotalMsRef.current = 0
+      isPausedRef.current = false
+      setIsPaused(false)
 
       // ── Capture audio ────────────────────────────────────────────────────────
       const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
 
-      const ctx = new AudioContext()
+      // Run the audio graph at 16kHz so the browser resamples with a proper filter.
+      // Our downsample() just drops samples (no filter), which smears consonants and tones.
+      const ctx = new AudioContext({ sampleRate: STT_SAMPLE_RATE })
       audioContextRef.current = ctx
 
       const micSource = ctx.createMediaStreamSource(micStream)
@@ -317,7 +394,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
       scriptProcessor.onaudioprocess = (event) => {
         if (ws.readyState !== WebSocket.OPEN) return
 
-        const float32 = event.inputBuffer.getChannelData(0)
+        const input = event.inputBuffer.getChannelData(0)
+        const float32 = isPausedRef.current ? new Float32Array(input.length) : input
         // Downsample to 16kHz (AssemblyAI realtime requires 16kHz PCM)
         const downsampled = downsample(float32, ctx.sampleRate, STT_SAMPLE_RATE)
         const pcm = float32ToInt16(downsampled)
@@ -346,15 +424,13 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
       const updateLevel = () => {
         analyser.getByteFrequencyData(dataArray)
         const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length
-        setAudioLevel(avg / 255)
+        setAudioLevel(isPausedRef.current ? 0 : avg / 255)
         levelAnimRef.current = requestAnimationFrame(updateLevel)
       }
       levelAnimRef.current = requestAnimationFrame(updateLevel)
 
       // ── Duration timer ────────────────────────────────────────────────────────
-      timerRef.current = setInterval(() => {
-        setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000))
-      }, 1000)
+      timerRef.current = setInterval(() => setDuration(elapsedSeconds()), 1000)
 
     } catch (err) {
       setStatus('error')
@@ -362,16 +438,36 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const togglePause = useCallback(() => {
+    const recorder = mediaRecorderRef.current
+    if (isPausedRef.current) {
+      pausedTotalMsRef.current += Date.now() - pauseStartedAtRef.current
+      isPausedRef.current = false
+      if (recorder?.state === 'paused') recorder.resume()
+    } else {
+      pauseStartedAtRef.current = Date.now()
+      isPausedRef.current = true
+      if (recorder?.state === 'recording') recorder.pause()
+    }
+    setIsPaused(isPausedRef.current)
+    setDuration(elapsedSeconds())
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const stopRecording = useCallback(() => {
     setStatus('processing')
-    setRecordedDuration(Math.floor((Date.now() - startTimeRef.current) / 1000))
+    setRecordedDuration(elapsedSeconds())
+    if (isPausedRef.current) {
+      pausedTotalMsRef.current += Date.now() - pauseStartedAtRef.current
+      isPausedRef.current = false
+      setIsPaused(false)
+    }
     scriptProcessorRef.current?.disconnect()
     mediaRecorderRef.current?.stop()
     if (timerRef.current) clearInterval(timerRef.current)
     if (levelAnimRef.current) cancelAnimationFrame(levelAnimRef.current)
     setAudioLevel(0)
     sendWS('session_end')
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const downloadAudio = useCallback(() => {
     const chunks = localChunksRef.current
@@ -391,6 +487,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     audioLevel, duration, recordedDuration, translateLang,
     setTranslateLang: handleSetTranslateLang,
     sourceLang, setSourceLang: handleSetSourceLang,
+    speakersExpected, setSpeakersExpected: handleSetSpeakersExpected,
+    isPaused, togglePause,
     startRecording, stopRecording, downloadAudio,
   }
 }

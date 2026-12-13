@@ -5,10 +5,13 @@
 import { useEffect, useRef } from 'react'
 import { formatTimestamp } from '@transcript/shared'
 import type { LiveTranscriptLine } from '../hooks/useLiveRecording.js'
+import { useT } from '../i18n/index.js'
 
 interface LiveTranscriptFeedProps {
   lines: LiveTranscriptLine[]
   speakerNames: Record<string, string>  // label → display name
+  /** Fill the parent's height instead of a fixed short box */
+  fill?: boolean
 }
 
 const SPEAKER_COLORS = [
@@ -24,24 +27,37 @@ function getSpeakerColor(speaker: string): string {
   return SPEAKER_COLORS[num % SPEAKER_COLORS.length] ?? SPEAKER_COLORS[0]!
 }
 
-export default function LiveTranscriptFeed({ lines, speakerNames }: LiveTranscriptFeedProps) {
-  const bottomRef = useRef<HTMLDivElement>(null)
+export default function LiveTranscriptFeed({ lines, speakerNames, fill = false }: LiveTranscriptFeedProps) {
+  const t = useT()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  /** Follow new lines only while the user is at the bottom (so they can scroll up to re-read) */
+  const followRef = useRef(true)
 
-  // Auto-scroll to bottom as transcript grows
+  // Scroll only this box — scrollIntoView would also scroll the whole page
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const box = scrollRef.current
+    if (box && followRef.current) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
   }, [lines])
+
+  function handleScroll() {
+    const box = scrollRef.current
+    if (box) followRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+  }
 
   if (lines.length === 0) {
     return (
       <div className="flex items-center justify-center h-32 text-text-3 text-small">
-        Transcript will appear here...
+        {t('feed.empty')}
       </div>
     )
   }
 
   return (
-    <div className="space-y-3 max-h-72 overflow-y-auto pr-2">
+    <div
+      ref={scrollRef}
+      onScroll={handleScroll}
+      className={`space-y-4 overflow-y-auto pr-2 ${fill ? 'h-full' : 'max-h-72'}`}
+    >
       {lines.map((line) => {
         const displayName = speakerNames[line.speaker] ?? line.speaker
         const colorClass = getSpeakerColor(line.speaker)
@@ -72,7 +88,7 @@ export default function LiveTranscriptFeed({ lines, speakerNames }: LiveTranscri
             {line.translating && (
               <p className="text-small text-text-3 mt-0.5 flex items-center gap-1.5">
                 <span className="inline-block w-3 h-3 border border-text-3 border-t-transparent rounded-full animate-spin" />
-                Translating…
+                {t('feed.translating')}
               </p>
             )}
             {line.translation && !line.translating && (
@@ -83,7 +99,6 @@ export default function LiveTranscriptFeed({ lines, speakerNames }: LiveTranscri
           </div>
         )
       })}
-      <div ref={bottomRef} />
     </div>
   )
 }

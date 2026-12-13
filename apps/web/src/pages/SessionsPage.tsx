@@ -11,7 +11,8 @@ import {
   Search, X, Check, ChevronLeft, ChevronRight, Pencil,
 } from 'lucide-react'
 import { api } from '../api/client.js'
-import type { SourceKind } from '@transcript/shared'
+import type { SourceKind, UiLanguage } from '@transcript/shared'
+import { useT, useUiLanguage, type MessageKey, type TFunction } from '../i18n/index.js'
 
 interface SessionRow {
   id: string
@@ -31,22 +32,24 @@ const KIND_ICON: Record<SourceKind, React.ReactNode> = {
   audio:   <Headphones size={15} />,
 }
 
-const KIND_LABEL: Record<SourceKind, string> = {
-  live: 'Live', youtube: 'YouTube', pdf: 'PDF',
-  web: 'Website', video: 'Video', audio: 'Audio',
+const KIND_LABEL: Record<SourceKind, MessageKey> = {
+  live: 'sessions.kind.live', youtube: 'tab.youtube', pdf: 'tab.pdf',
+  web: 'tab.web', video: 'sessions.kind.video', audio: 'sessions.kind.audio',
 }
 
-function formatDate(iso: string): string {
+const DATE_LOCALE: Record<UiLanguage, string> = { en: 'en-US', vi: 'vi-VN', fr: 'fr-FR' }
+
+function formatDate(iso: string, t: TFunction, lang: UiLanguage): string {
   const d = new Date(iso)
   const now = new Date()
   const diffMin = Math.floor((now.getTime() - d.getTime()) / 60_000)
-  if (diffMin < 1) return 'Just now'
-  if (diffMin < 60) return `${diffMin}m ago`
+  if (diffMin < 1) return t('sessions.justNow')
+  if (diffMin < 60) return t('sessions.minutesAgo', { n: diffMin })
   const diffH = Math.floor(diffMin / 60)
-  if (diffH < 24) return `${diffH}h ago`
+  if (diffH < 24) return t('sessions.hoursAgo', { n: diffH })
   const diffD = Math.floor(diffH / 24)
-  if (diffD < 7) return `${diffD}d ago`
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  if (diffD < 7) return t('sessions.daysAgo', { n: diffD })
+  return d.toLocaleDateString(DATE_LOCALE[lang], { month: 'short', day: 'numeric' })
 }
 
 function SkeletonRow() {
@@ -67,6 +70,8 @@ const PAGE_SIZE = 10
 
 export default function SessionsPage() {
   const navigate = useNavigate()
+  const t = useT()
+  const lang = useUiLanguage()
   const [sessions, setSessions] = useState<SessionRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -167,7 +172,7 @@ export default function SessionsPage() {
   // Single delete
   async function handleDelete(e: React.MouseEvent, sessionId: string) {
     e.stopPropagation()
-    if (!confirm('Delete this session?')) return
+    if (!confirm(t('sessions.confirmDelete'))) return
     setDeleting(sessionId)
     try {
       await api.sessions.delete(sessionId)
@@ -179,7 +184,7 @@ export default function SessionsPage() {
 
   // Bulk delete
   async function handleBulkDelete() {
-    if (!confirm(`Delete ${selected.size} session${selected.size > 1 ? 's' : ''}?`)) return
+    if (!confirm(t(selected.size > 1 ? 'sessions.confirmBulkMany' : 'sessions.confirmDelete', { n: selected.size }))) return
     setBulkDeleting(true)
     const ids = [...selected]
     try {
@@ -201,14 +206,14 @@ export default function SessionsPage() {
   return (
     <main className="min-h-screen bg-bg">
       <header className="bg-surface border-b border-border h-14 flex items-center px-6 gap-4 sticky top-0 z-10">
-        <h1 className="text-heading font-semibold">Sessions</h1>
+        <h1 className="text-heading font-semibold">{t('nav.sessions')}</h1>
         <div className="ml-auto">
           <button
             onClick={() => navigate('/')}
             className="btn-primary flex items-center gap-2 py-2 px-4 text-small"
           >
             <Plus size={15} />
-            New session
+            {t('sessions.new')}
           </button>
         </div>
       </header>
@@ -223,7 +228,7 @@ export default function SessionsPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search sessions…"
+              placeholder={t('sessions.search')}
               className="input pl-9 pr-8 py-2 text-small"
             />
             {query && (
@@ -246,7 +251,7 @@ export default function SessionsPage() {
               {bulkDeleting
                 ? <Loader2 size={14} className="animate-spin" />
                 : <Trash2 size={14} />}
-              Delete {selected.size}
+              {t('sessions.deleteCount', { n: selected.size })}
             </button>
           )}
         </div>
@@ -273,12 +278,12 @@ export default function SessionsPage() {
               <Mic size={28} className="text-text-3" />
             </div>
             <div>
-              <p className="text-heading font-semibold text-text">No sessions yet</p>
-              <p className="text-small text-text-2 mt-1">Import a YouTube video, PDF, or start a live recording.</p>
+              <p className="text-heading font-semibold text-text">{t('sessions.emptyTitle')}</p>
+              <p className="text-small text-text-2 mt-1">{t('sessions.emptyDetail')}</p>
             </div>
             <button onClick={() => navigate('/')} className="btn-primary flex items-center gap-2 py-2 px-4 text-small">
               <Plus size={15} />
-              Create your first session
+              {t('sessions.createFirst')}
             </button>
           </div>
         )}
@@ -286,7 +291,7 @@ export default function SessionsPage() {
         {/* No search results */}
         {!loading && !error && sessions.length > 0 && filtered.length === 0 && (
           <div className="text-center py-16 text-text-2 text-small">
-            No sessions match "<span className="font-medium text-text">{query}</span>"
+            {t('sessions.noMatch')} &ldquo;<span className="font-medium text-text">{query}</span>&rdquo;
           </div>
         )}
 
@@ -303,7 +308,9 @@ export default function SessionsPage() {
                 {allPageSelected && <Check size={11} className="text-white" />}
               </button>
               <span className="text-tiny text-text-3">
-                {someSelected ? `${selected.size} selected` : `${filtered.length} session${filtered.length !== 1 ? 's' : ''}`}
+                {someSelected
+                  ? t('sessions.selected', { n: selected.size })
+                  : t(filtered.length === 1 ? 'sessions.countOne' : 'sessions.countMany', { n: filtered.length })}
               </span>
             </div>
 
@@ -360,6 +367,7 @@ export default function SessionsPage() {
                           <p className="text-body font-medium text-text truncate">{session.title}</p>
                           <button
                             onClick={(e) => startRename(session, e)}
+                            title={t('sessions.rename')}
                             className="opacity-0 group-hover:opacity-100 text-text-3 hover:text-text-2 transition-opacity shrink-0"
                           >
                             <Pencil size={12} />
@@ -367,15 +375,15 @@ export default function SessionsPage() {
                         </div>
                       )}
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="tag-default">{KIND_LABEL[session.type]}</span>
-                        <span className="text-tiny text-text-3">{formatDate(session.created_at)}</span>
+                        <span className="tag-default">{t(KIND_LABEL[session.type])}</span>
+                        <span className="text-tiny text-text-3">{formatDate(session.created_at, t, lang)}</span>
                         {session.status === 'processing' && (
                           <span className="text-tiny text-accent flex items-center gap-1">
-                            <Loader2 size={11} className="animate-spin" />Processing…
+                            <Loader2 size={11} className="animate-spin" />{t('sessions.processing')}
                           </span>
                         )}
                         {session.status === 'error' && (
-                          <span className="text-tiny text-red-500">Failed</span>
+                          <span className="text-tiny text-red-500">{t('sessions.failed')}</span>
                         )}
                       </div>
                     </div>
@@ -384,6 +392,7 @@ export default function SessionsPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={(e) => void handleDelete(e, session.id)}
+                        title={t('sessions.delete')}
                         disabled={deleting === session.id}
                         className="p-1.5 rounded-md text-text-3 hover:text-red-500 hover:bg-red-50 transition-colors"
                       >

@@ -13,6 +13,9 @@ export const MAX_PDF_SIZE_MB = 50
 export const STT_CHUNK_SIZE_MS = 250        // chunk audio mỗi 250ms
 export const STT_SAMPLE_RATE = 16000        // Hz, chuẩn cho hầu hết STT providers
 export const STT_MAX_SPEAKERS = 10
+// AssemblyAI streaming limits for keyterms (batch allows more; we use the stricter one)
+export const STT_KEYTERMS_MAX = 100
+export const STT_KEYTERM_MAX_LENGTH = 50
 
 // ------- LLM -------
 export const LLM_MAX_CONTEXT_TOKENS = 900_000   // Gemini Flash 1M context, để margin

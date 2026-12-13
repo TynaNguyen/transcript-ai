@@ -99,10 +99,11 @@ export const api = {
     exportDocxUrl: (id: string) => `${config.apiUrl}/api/report/${id}/export/docx`,
   },
   translate: {
-    segment: (text: string, targetLang: 'en' | 'fr' | 'vi') =>
+    /** context = sentences said just before `text` (oldest first), used only to understand meaning */
+    segment: (text: string, targetLang: 'en' | 'fr' | 'vi', context: string[] = []) =>
       apiFetch<{ translation: string }>('/api/translate/segment', {
         method: 'POST',
-        body: JSON.stringify({ text, targetLang }),
+        body: JSON.stringify({ text, targetLang, context }),
       }),
   },
   ingest: {

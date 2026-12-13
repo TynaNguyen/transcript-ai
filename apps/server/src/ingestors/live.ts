@@ -2,6 +2,7 @@ import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import type { NormalizedContent, TranscriptSegment } from '@transcript/shared'
 import { stt } from '../stt/adapter.js'
+import type { SttFileOptions } from '../stt/adapter.js'
 import { store } from '../db/local.js'
 
 const TMP_DIR = '/tmp/transcript-audio'
@@ -25,6 +26,7 @@ export function appendBatchChunk(session: LiveSession, chunk: Uint8Array): void 
 export async function finalizeLiveSession(
   session: LiveSession,
   liveSegmentsFallback: TranscriptSegment[] = [],
+  sttOptions: SttFileOptions = {},
 ): Promise<NormalizedContent> {
   const duration = (Date.now() - session.startedAt) / 1000
   let segments: TranscriptSegment[] = []
@@ -37,7 +39,7 @@ export async function finalizeLiveSession(
       const timeout = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Batch STT timeout after 3 minutes')), 3 * 60 * 1000),
       )
-      segments = await Promise.race([stt.transcribeFile(filePath), timeout])
+      segments = await Promise.race([stt.transcribeFile(filePath, sttOptions), timeout])
     } catch (err) {
       console.error('Batch STT failed:', err)
     }

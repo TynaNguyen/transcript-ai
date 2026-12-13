@@ -4,6 +4,10 @@ import { ArrowLeft, Eye, EyeOff, Check, AlertCircle, Loader } from 'lucide-react
 import type { AppSettings, SttProvider } from '@transcript/shared'
 import { api } from '../api/client.js'
 import { useAppSettings } from '../App.js'
+import KeytermsField from '../components/KeytermsField.js'
+import LanguageSwitcher from '../components/LanguageSwitcher.js'
+import { useT, type MessageKey } from '../i18n/index.js'
+import { languageName } from '../i18n/language-names.js'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -34,6 +38,7 @@ interface ApiKeyFieldProps {
 }
 
 function ApiKeyField({ label, value, onChange, placeholder, hint }: ApiKeyFieldProps) {
+  const t = useT()
   const [visible, setVisible] = useState(false)
   return (
     <div>
@@ -43,7 +48,7 @@ function ApiKeyField({ label, value, onChange, placeholder, hint }: ApiKeyFieldP
           type={visible ? 'text' : 'password'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder ?? 'Paste your API key here'}
+          placeholder={placeholder ?? t('settings.keyPlaceholder')}
           className="input pr-10 font-mono text-small"
         />
         <button
@@ -60,34 +65,23 @@ function ApiKeyField({ label, value, onChange, placeholder, hint }: ApiKeyFieldP
   )
 }
 
-const STT_PROVIDERS: { value: SttProvider; label: string; description: string }[] = [
-  { value: 'assemblyai', label: 'AssemblyAI', description: 'Best for English, real-time streaming, multi-speaker' },
-  { value: 'gemini',     label: 'Gemini STT', description: 'Best for Vietnamese & multilingual (uses Gemini key)' },
-  { value: 'deepgram',   label: 'Deepgram',   description: 'Nova-3, fast and accurate' },
+const STT_PROVIDERS: { value: SttProvider; label: string; description: MessageKey }[] = [
+  { value: 'assemblyai', label: 'AssemblyAI', description: 'settings.stt.assemblyai' },
+  { value: 'gemini-transcribe', label: 'Gemini 3.5 Transcribe', description: 'settings.stt.geminiTranscribe' },
+  { value: 'gemini',     label: 'Gemini STT', description: 'settings.stt.gemini' },
+  { value: 'deepgram',   label: 'Deepgram',   description: 'settings.stt.deepgram' },
 ]
 
-const SOURCE_LANG_OPTIONS: { value: string | null; label: string }[] = [
-  { value: null, label: 'Tự động' },
-  { value: 'en', label: 'English' },
-  { value: 'vi', label: 'Tiếng Việt' },
-  { value: 'fr', label: 'Français' },
-  { value: 'zh', label: '中文' },
-  { value: 'ja', label: '日本語' },
-  { value: 'ko', label: '한국어' },
-]
+const SOURCE_LANG_OPTIONS: (string | null)[] = [null, 'en', 'vi', 'fr', 'zh', 'ja', 'ko']
 
-const TRANSLATE_LANG_OPTIONS: { value: 'en' | 'fr' | 'vi' | null; label: string }[] = [
-  { value: null, label: 'Tắt (Off)' },
-  { value: 'vi', label: 'Tiếng Việt' },
-  { value: 'en', label: 'English' },
-  { value: 'fr', label: 'Français' },
-]
+const TRANSLATE_LANG_OPTIONS: ('en' | 'fr' | 'vi' | null)[] = [null, 'vi', 'en', 'fr']
 
 export default function SettingsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const isSetup = searchParams.get('setup') === 'true'
-  const { setSettings: setContextSettings } = useAppSettings()
+  const t = useT()
+  const { settings: contextSettings, setSettings: setContextSettings } = useAppSettings()
 
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -110,6 +104,16 @@ export default function SettingsPage() {
     setSettings((prev) => (prev ? { ...prev, sttProvider: provider } : prev))
   }
 
+  function updateVietnameseProvider(provider: SttProvider) {
+    setSettings((prev) =>
+      prev ? { ...prev, sttLanguageProviders: { ...prev.sttLanguageProviders, vi: provider } } : prev,
+    )
+  }
+
+  function updateKeyterms(terms: string[]) {
+    setSettings((prev) => (prev ? { ...prev, sttKeyterms: terms } : prev))
+  }
+
   function updateLiveRecording(
     key: keyof AppSettings['liveRecording'],
     value: string | null,
@@ -124,13 +128,15 @@ export default function SettingsPage() {
     setSaveState('saving')
     setErrorMsg('')
     try {
-      const saved = await api.settings.update(settings)
+      // UI language is saved instantly by LanguageSwitcher — don't overwrite it with this page's copy
+      const uiLanguage = contextSettings?.uiLanguage ?? settings.uiLanguage
+      const saved = await api.settings.update({ ...settings, uiLanguage })
       setContextSettings(saved)
       setSaveState('saved')
       setTimeout(() => setSaveState('idle'), 2000)
       if (isSetup) navigate('/')
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save settings')
+      setErrorMsg(err instanceof Error ? err.message : t('settings.saveFailed'))
       setSaveState('error')
     }
   }
@@ -146,7 +152,7 @@ export default function SettingsPage() {
   if (!settings) {
     return (
       <main className="min-h-screen bg-bg flex items-center justify-center">
-        <p className="text-text-2">Failed to load settings. Is the server running?</p>
+        <p className="text-text-2">{t('settings.loadFailed')}</p>
       </main>
     )
   }
@@ -161,14 +167,17 @@ export default function SettingsPage() {
               className="flex items-center gap-1.5 text-small text-text-2 hover:text-text transition-colors"
             >
               <ArrowLeft size={15} />
-              Back
+              {t('nav.back')}
             </button>
             <div className="h-4 w-px bg-border" />
           </>
         )}
         <h1 className="text-heading">
-          {isSetup ? 'Welcome — Set up your API keys' : 'Settings'}
+          {isSetup ? t('settings.welcome') : t('nav.settings')}
         </h1>
+        <div className="ml-auto">
+          <LanguageSwitcher />
+        </div>
       </header>
 
       <div className="max-w-content mx-auto px-6 py-10 space-y-6">
@@ -179,31 +188,30 @@ export default function SettingsPage() {
             <div className="flex items-start gap-3">
               <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <p className="text-body font-medium text-amber-800">API keys required</p>
-                <p className="text-small text-amber-700 mt-1">
-                  This app uses your own API keys — your data stays on your machine and never
-                  goes to our servers. Add your Gemini key below to get started.
-                </p>
+                <p className="text-body font-medium text-amber-800">{t('settings.keysRequired')}</p>
+                <p className="text-small text-amber-700 mt-1">{t('settings.keysRequiredDetail')}</p>
               </div>
             </div>
           </div>
         )}
 
+        {/* ── Interface language ── */}
+        <Section title={`🌐 ${t('settings.uiLanguage')}`} description={t('settings.uiLanguageDetail')}>
+          <LanguageSwitcher />
+        </Section>
+
         {/* ── Category 1: API Keys ── */}
-        <Section
-          title="🔑 API Keys"
-          description="Stored locally on this machine. Sent only to the respective AI providers when you use the app."
-        >
+        <Section title={`🔑 ${t('settings.apiKeys')}`} description={t('settings.apiKeysDetail')}>
           <ApiKeyField
-            label="Google Gemini API Key (required)"
+            label={t('settings.geminiKey')}
             value={settings.apiKeys.gemini}
             onChange={(v) => updateApiKey('gemini', v)}
-            hint="Used for report generation, chat, and (optionally) STT. Get yours at aistudio.google.com/apikey"
+            hint={t('settings.geminiKeyHint')}
           />
 
           <div className="border-t border-border pt-4 space-y-4">
             <div>
-              <p className="text-small font-medium text-text mb-3">STT Provider</p>
+              <p className="text-small font-medium text-text mb-3">{t('settings.sttProvider')}</p>
               <div className="space-y-2">
                 {STT_PROVIDERS.map((p) => (
                   <label
@@ -224,7 +232,7 @@ export default function SettingsPage() {
                     />
                     <div>
                       <span className="text-small font-medium">{p.label}</span>
-                      <p className="text-tiny text-text-3 mt-0.5">{p.description}</p>
+                      <p className="text-tiny text-text-3 mt-0.5">{t(p.description)}</p>
                     </div>
                   </label>
                 ))}
@@ -233,68 +241,90 @@ export default function SettingsPage() {
 
             {settings.sttProvider === 'assemblyai' && (
               <ApiKeyField
-                label="AssemblyAI API Key"
+                label={t('settings.providerKey', { provider: 'AssemblyAI' })}
                 value={settings.apiKeys.assemblyai}
                 onChange={(v) => updateApiKey('assemblyai', v)}
                 hint="assemblyai.com → Dashboard → API Keys"
               />
             )}
 
+            {settings.sttProvider === 'assemblyai' && (
+              <KeytermsField value={settings.sttKeyterms} onChange={updateKeyterms} />
+            )}
+
             {settings.sttProvider === 'deepgram' && (
               <ApiKeyField
-                label="Deepgram API Key"
+                label={t('settings.providerKey', { provider: 'Deepgram' })}
                 value={settings.apiKeys.deepgram}
                 onChange={(v) => updateApiKey('deepgram', v)}
                 hint="console.deepgram.com → API Keys"
               />
             )}
 
-            {settings.sttProvider === 'gemini' && (
+            {/* Vietnamese can use its own provider: tones are easy to mishear */}
+            <div>
+              <p className="text-small font-medium text-text mb-1">{t('settings.viProvider')}</p>
+              <p className="text-tiny text-text-3 mb-2">{t('settings.viProviderHint')}</p>
+              <div className="flex gap-2 flex-wrap">
+                {(['gemini-transcribe', 'assemblyai'] as const).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => updateVietnameseProvider(p)}
+                    className={`px-3 py-1.5 rounded-md text-small font-medium border transition-colors ${
+                      (settings.sttLanguageProviders?.vi ?? settings.sttProvider) === p
+                        ? 'bg-primary text-white border-primary'
+                        : 'border-border text-text-2 hover:text-text hover:border-border-2'
+                    }`}
+                  >
+                    {STT_PROVIDERS.find((x) => x.value === p)?.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(settings.sttProvider === 'gemini' || settings.sttProvider === 'gemini-transcribe') && (
               <p className="text-tiny text-text-3 bg-surface rounded-md p-3 border border-border">
-                Gemini STT uses the Gemini API key above.
+                {t('settings.geminiSttNote')}
               </p>
             )}
           </div>
         </Section>
 
         {/* ── Category 2: Live Recording Defaults ── */}
-        <Section
-          title="🎙 Live Recording Defaults"
-          description="Pre-selected languages when you open the Live Recording page. You can still change them per session."
-        >
+        <Section title={`🎙 ${t('settings.liveDefaults')}`} description={t('settings.liveDefaultsDetail')}>
           <div>
-            <p className="text-small font-medium text-text mb-2">Ngôn ngữ nói mặc định (input language)</p>
+            <p className="text-small font-medium text-text mb-2">{t('settings.defaultSpoken')}</p>
             <div className="flex gap-2 flex-wrap">
-              {SOURCE_LANG_OPTIONS.map((opt) => (
+              {SOURCE_LANG_OPTIONS.map((value) => (
                 <button
-                  key={opt.value ?? 'auto'}
-                  onClick={() => updateLiveRecording('defaultSourceLang', opt.value)}
+                  key={value ?? 'auto'}
+                  onClick={() => updateLiveRecording('defaultSourceLang', value)}
                   className={`px-3 py-1.5 rounded-md text-small font-medium border transition-colors ${
-                    settings.liveRecording.defaultSourceLang === opt.value
+                    settings.liveRecording.defaultSourceLang === value
                       ? 'bg-primary text-white border-primary'
                       : 'border-border text-text-2 hover:text-text hover:border-border-2'
                   }`}
                 >
-                  {opt.label}
+                  {value === null ? t('common.auto') : languageName(value)}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <p className="text-small font-medium text-text mb-2">Ngôn ngữ dịch mặc định (translate to)</p>
+            <p className="text-small font-medium text-text mb-2">{t('settings.defaultTranslate')}</p>
             <div className="flex gap-2 flex-wrap">
-              {TRANSLATE_LANG_OPTIONS.map((opt) => (
+              {TRANSLATE_LANG_OPTIONS.map((value) => (
                 <button
-                  key={opt.value ?? 'off'}
-                  onClick={() => updateLiveRecording('defaultTranslateLang', opt.value)}
+                  key={value ?? 'off'}
+                  onClick={() => updateLiveRecording('defaultTranslateLang', value)}
                   className={`px-3 py-1.5 rounded-md text-small font-medium border transition-colors ${
-                    settings.liveRecording.defaultTranslateLang === opt.value
+                    settings.liveRecording.defaultTranslateLang === value
                       ? 'bg-primary text-white border-primary'
                       : 'border-border text-text-2 hover:text-text hover:border-border-2'
                   }`}
                 >
-                  {opt.label}
+                  {value === null ? t('common.off') : languageName(value)}
                 </button>
               ))}
             </div>
@@ -316,11 +346,11 @@ export default function SettingsPage() {
           {saveState === 'saving' ? (
             <Loader size={16} className="animate-spin" />
           ) : saveState === 'saved' ? (
-            <><Check size={16} /> Saved!</>
+            <><Check size={16} /> {t('settings.saved')}</>
           ) : isSetup ? (
-            'Save & Continue'
+            t('settings.saveContinue')
           ) : (
-            'Save Settings'
+            t('settings.save')
           )}
         </button>
 

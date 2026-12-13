@@ -30,6 +30,7 @@ Trước khi tạo hàm/component/hook/util mới:
 - **Types/interfaces:** chỉ định nghĩa trong `packages/shared/src/types/`
 - **Constants:** chỉ trong `packages/shared/src/constants/`
 - **Config/env:** backend đọc từ `apps/server/src/config.ts`, frontend từ `apps/web/src/config.ts`
+- **Chữ hiển thị trên UI:** không viết thẳng trong component. Thêm key vào `apps/web/src/i18n/en.ts` (gốc) rồi `vi.ts`, `fr.ts` (TypeScript báo lỗi nếu thiếu key), dùng `const t = useT()` rồi `t('key')`. Tên ngôn ngữ luôn hiện bằng chính ngôn ngữ đó (`languageName()`)
 - **TUYỆT ĐỐI không copy-paste type/constant từ file này sang file khác**
 
 ### 2.3 Khi sửa tính năng

@@ -34,14 +34,13 @@ export async function ingestPdf(sessionId: string, filePath: string): Promise<No
   await waitForFile(uploadRes.file.name)
 
   // 2. Ask Gemini to extract text
-  // Use gemini-2.0-flash (not 2.5-flash) — 2.5 is a thinking model, extremely slow on large PDFs
-  // gemini-2.5-flash with thinking disabled — fast as 1.5-flash, no thinking tokens overhead
   const model = geminiClient.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    generationConfig: { thinkingConfig: { thinkingBudget: 0 } } as object,
+    model: config.geminiModel,
+    // Gemini 3.x: thinkingLevel replaces thinkingBudget; 'minimal' keeps extraction fast
+    generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } as object,
   })
 
-  const GEMINI_TIMEOUT_MS = 3 * 60 * 1000 // 3 min — Gemini 2.5 Flash can be slow on large PDFs
+  const GEMINI_TIMEOUT_MS = 3 * 60 * 1000 // 3 min — large PDFs can be slow
 
   const result = await Promise.race([
     model.generateContent([

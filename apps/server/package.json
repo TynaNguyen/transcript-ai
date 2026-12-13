@@ -14,7 +14,7 @@
   "dependencies": {
     "@transcript/shared": "*",
     "@supabase/supabase-js": "^2.43.0",
-    "assemblyai": "^4.7.0",
+    "assemblyai": "^4.43.7",
     "@google/generative-ai": "^0.15.0",
     "hono": "^4.4.0",
     "@hono/node-server": "^1.11.0",

@@ -21,9 +21,15 @@ export const config = {
   geminiApiKey: optional('GEMINI_API_KEY'),
   openrouterFreeKey: optional('OPENROUTER_FREE_KEY'),
   openrouterPaidKey: optional('OPENROUTER_PAID_KEY'),
+  // Gemini model for reports, chat, translation and PDF/video extraction.
+  // Override with GEMINI_MODEL in .env to try another model without code changes.
+  geminiModel: optional('GEMINI_MODEL', 'gemini-3.8-flash'),
+  // Speech-to-text models of Gemini 3.5 Transcribe (file and live)
+  geminiTranscribeModel: optional('GEMINI_TRANSCRIBE_MODEL', 'gemini-3.5-transcribe'),
+  geminiTranscribeLiveModel: optional('GEMINI_TRANSCRIBE_LIVE_MODEL', 'gemini-3.5-transcribe-live'),
 
   // STT — optional fallback; user configures their own key via Settings page
-  sttProvider: optional('STT_PROVIDER', 'assemblyai') as 'assemblyai' | 'deepgram' | 'gemini' | 'gladia',
+  sttProvider: optional('STT_PROVIDER', 'assemblyai') as import('@transcript/shared').SttProvider,
   assemblyaiKey: optional('ASSEMBLYAI_API_KEY'),
   deepgramKey: optional('DEEPGRAM_API_KEY'),
   gladiaKey: optional('GLADIA_API_KEY'),

@@ -8,19 +8,21 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Mic, Youtube, FileText, Globe, Video, Headphones, Upload, AlertCircle, Check, History } from 'lucide-react'
 import { api } from '../api/client.js'
 import { useToast } from '../components/Toast.js'
+import { useT, type MessageKey } from '../i18n/index.js'
+import LanguageSwitcher from '../components/LanguageSwitcher.js'
 
 type IngestKind = 'youtube' | 'pdf' | 'web' | 'video' | 'audio'
 
 const ALL_TABS = [
-  { kind: 'live'    as const, label: 'Live recording', icon: <Mic size={15} />,        route: '/live' },
-  { kind: 'youtube' as const, label: 'YouTube',         icon: <Youtube size={15} />,    route: '/import/youtube' },
-  { kind: 'pdf'     as const, label: 'PDF',             icon: <FileText size={15} />,   route: '/import/pdf' },
-  { kind: 'web'     as const, label: 'Website',         icon: <Globe size={15} />,      route: '/import/web' },
-  { kind: 'video'   as const, label: 'Video file',      icon: <Video size={15} />,      route: '/import/video' },
-  { kind: 'audio'   as const, label: 'Audio file',      icon: <Headphones size={15} />, route: '/import/audio' },
+  { kind: 'live'    as const, label: 'tab.live'    as MessageKey, icon: <Mic size={15} />,        route: '/live' },
+  { kind: 'youtube' as const, label: 'tab.youtube' as MessageKey, icon: <Youtube size={15} />,    route: '/import/youtube' },
+  { kind: 'pdf'     as const, label: 'tab.pdf'     as MessageKey, icon: <FileText size={15} />,   route: '/import/pdf' },
+  { kind: 'web'     as const, label: 'tab.web'     as MessageKey, icon: <Globe size={15} />,      route: '/import/web' },
+  { kind: 'video'   as const, label: 'tab.video'   as MessageKey, icon: <Video size={15} />,      route: '/import/video' },
+  { kind: 'audio'   as const, label: 'tab.audio'   as MessageKey, icon: <Headphones size={15} />, route: '/import/audio' },
 ]
 
-const TABS = ALL_TABS.filter((t) => t.kind !== 'live') as Array<{ kind: IngestKind; label: string; icon: React.ReactNode; route: string }>
+const TABS = ALL_TABS.filter((tab) => tab.kind !== 'live') as Array<{ kind: IngestKind; label: MessageKey; icon: React.ReactNode; route: string }>
 
 const ACCEPT: Record<string, string> = {
   pdf:   '.pdf,application/pdf',
@@ -28,21 +30,21 @@ const ACCEPT: Record<string, string> = {
   audio: '.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm',
 }
 
-const HINT: Record<IngestKind, string> = {
-  youtube: 'Paste a YouTube URL with captions (talks, lectures, podcasts, interviews). Music videos without captions won\'t work.',
-  pdf:     'Upload a PDF — Gemini extracts and structures the full text.',
-  web:     'Paste any webpage URL — article, doc, or blog post.',
-  video:   'Upload a video file (mp4, mov, mkv…) — Gemini extracts the transcript.',
-  audio:   'Upload an audio file (mp3, wav, m4a…) — transcribed with speaker diarization.',
+const HINT: Record<IngestKind, MessageKey> = {
+  youtube: 'ingest.hint.youtube',
+  pdf:     'ingest.hint.pdf',
+  web:     'ingest.hint.web',
+  video:   'ingest.hint.video',
+  audio:   'ingest.hint.audio',
 }
 
 // Steps shown while processing
-const STEPS: Record<IngestKind, string[]> = {
-  youtube: ['Fetching captions', 'Analyzing with Gemini', 'Generating report'],
-  pdf:     ['Uploading file', 'Extracting text', 'Generating report'],
-  web:     ['Fetching page', 'Parsing content', 'Generating report'],
-  video:   ['Uploading file', 'Transcribing audio', 'Generating report'],
-  audio:   ['Uploading file', 'Transcribing audio', 'Generating report'],
+const STEPS: Record<IngestKind, MessageKey[]> = {
+  youtube: ['ingest.step.fetchCaptions', 'ingest.step.analyze', 'ingest.step.report'],
+  pdf:     ['ingest.step.upload', 'ingest.step.extractText', 'ingest.step.report'],
+  web:     ['ingest.step.fetchPage', 'ingest.step.parse', 'ingest.step.report'],
+  video:   ['ingest.step.upload', 'ingest.step.transcribe', 'ingest.step.report'],
+  audio:   ['ingest.step.upload', 'ingest.step.transcribe', 'ingest.step.report'],
 }
 
 // Rough time per step in ms (visual only — for pacing the step indicator)
@@ -63,6 +65,7 @@ function formatFileSize(bytes: number): string {
 export default function IngestPage() {
   const navigate = useNavigate()
   const { addToast } = useToast()
+  const t = useT()
   const params = useParams<{ kind?: IngestKind }>()
   const [activeKind, setActiveKind] = useState<IngestKind>(params.kind ?? 'youtube')
   const isMounted = useRef(true)
@@ -125,15 +128,15 @@ export default function IngestPage() {
           result = await api.ingest.web(url.trim())
           break
         case 'pdf':
-          if (!file) throw new Error('Please select a PDF file')
+          if (!file) throw new Error(t('ingest.error.selectPdf'))
           result = await api.ingest.pdf(file)
           break
         case 'video':
-          if (!file) throw new Error('Please select a video file')
+          if (!file) throw new Error(t('ingest.error.selectVideo'))
           result = await api.ingest.video(file)
           break
         case 'audio':
-          if (!file) throw new Error('Please select an audio file')
+          if (!file) throw new Error(t('ingest.error.selectAudio'))
           result = await api.ingest.audio(file)
           break
       }
@@ -143,17 +146,17 @@ export default function IngestPage() {
         navigate(`/session/${result.sessionId}/report/${result.reportId}`, { state: navState })
       } else {
         addToast({
-          title: 'Report ready',
-          message: `${activeKind.toUpperCase()} report has been generated.`,
+          title: t('ingest.toast.title'),
+          message: t('ingest.toast.message', { kind: activeKind.toUpperCase() }),
           action: {
-            label: 'View report',
+            label: t('ingest.toast.view'),
             onClick: () => navigate(`/session/${result.sessionId}/report/${result.reportId}`, { state: navState }),
           },
         })
       }
     } catch (err) {
       if (isMounted.current) {
-        setError(err instanceof Error ? err.message : 'Something went wrong')
+        setError(err instanceof Error ? err.message : t('common.somethingWrong'))
       }
     } finally {
       if (isMounted.current) setLoading(false)
@@ -166,17 +169,18 @@ export default function IngestPage() {
 
   return (
     <main className="min-h-screen bg-bg flex flex-col items-center pt-16 px-6">
-      <div className="w-full max-w-content flex justify-end mb-6">
+      <div className="w-full max-w-content flex justify-end items-center gap-4 mb-6">
+        <LanguageSwitcher />
         <button
           onClick={() => navigate('/sessions')}
           className="flex items-center gap-1.5 text-small text-text-2 hover:text-text transition-colors"
         >
           <History size={15} />
-          Sessions
+          {t('nav.sessions')}
         </button>
       </div>
-      <h1 className="text-display mb-2">Import sources</h1>
-      <p className="text-body text-text-2 mb-8">Choose how you want to add content</p>
+      <h1 className="text-display mb-2">{t('home.title')}</h1>
+      <p className="text-body text-text-2 mb-8">{t('home.subtitle')}</p>
 
       {/* Tab bar */}
       <nav className="flex flex-wrap gap-1 bg-surface border border-border rounded-full p-1 mb-10">
@@ -196,7 +200,7 @@ export default function IngestPage() {
                         }`}
           >
             {tab.icon}
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </nav>
@@ -204,8 +208,8 @@ export default function IngestPage() {
       {/* Panel */}
       <form onSubmit={(e) => void handleSubmit(e)} className="card w-full max-w-content space-y-5">
         <div>
-          <h2 className="text-heading font-semibold capitalize">{TABS.find((t) => t.kind === activeKind)?.label}</h2>
-          <p className="text-small text-text-2 mt-1">{HINT[activeKind]}</p>
+          <h2 className="text-heading font-semibold capitalize">{t(TABS.find((tab) => tab.kind === activeKind)?.label ?? 'tab.youtube')}</h2>
+          <p className="text-small text-text-2 mt-1">{t(HINT[activeKind])}</p>
         </div>
 
         {/* URL input */}
@@ -250,7 +254,7 @@ export default function IngestPage() {
                 <p className="text-tiny text-text-3 mt-0.5">{formatFileSize(file.size)}</p>
               </div>
             ) : (
-              <p className="text-small text-text-2">Click to select or drag & drop</p>
+              <p className="text-small text-text-2">{t('ingest.dropzone')}</p>
             )}
             <p className="text-tiny text-text-3 mt-1">{(ACCEPT[activeKind] ?? '').replace(/\./g, '').toUpperCase()}</p>
           </div>
@@ -270,7 +274,7 @@ export default function IngestPage() {
           disabled={!canSubmit}
           className="btn-primary w-full py-3 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? 'Working…' : 'Generate Report'}
+          {loading ? t('ingest.working') : t('ingest.generate')}
         </button>
 
         {/* Step progress */}
@@ -291,7 +295,7 @@ export default function IngestPage() {
                         : null}
                   </div>
                   <span className={done ? 'text-text-3 line-through' : active ? 'text-text font-medium' : 'text-text-3'}>
-                    {label}
+                    {t(label)}
                   </span>
                 </div>
               )

@@ -31,7 +31,7 @@ async function getGeminiKey(): Promise<string> {
 async function callGemini(
   prompt: string,
   systemPrompt?: string,
-  modelName = 'gemini-2.5-flash',
+  modelName = config.geminiModel,
 ): Promise<LLMResponse> {
   const apiKey = await getGeminiKey()
   const client = new GoogleGenerativeAI(apiKey)
@@ -39,8 +39,9 @@ async function callGemini(
   const model = client.getGenerativeModel({
     model: modelName,
     ...(systemPrompt !== undefined && { systemInstruction: systemPrompt }),
-    // Disable thinking tokens — prevents "THOUGHTS:" leaking into responses
-    generationConfig: { thinkingConfig: { thinkingBudget: 0 } } as object,
+    // Gemini 3.x uses thinkingLevel (thinkingBudget is the 2.5-era setting).
+    // 'low' = a little reasoning for better reports/translation, still fast.
+    generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } as object,
   })
 
   const result = await model.generateContent(prompt)
@@ -93,7 +94,7 @@ export const llm = {
   async complete(req: LLMRequest): Promise<LLMResponse> {
     // Mọi thứ liên quan đến transcript → sensitive: true → phải dùng paid model
     if (req.sensitive || req.tier === 'final') {
-      return callGemini(req.prompt, req.systemPrompt, 'gemini-2.5-flash')
+      return callGemini(req.prompt, req.systemPrompt)
     }
 
     // tier: 'draft', không nhạy cảm → thử free key trước

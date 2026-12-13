@@ -9,6 +9,10 @@ const SETTINGS_FILE = join(DATA_DIR, 'settings.json')
 export const DEFAULT_SETTINGS: AppSettings = {
   apiKeys: { gemini: '', assemblyai: '', deepgram: '', gladia: '' },
   sttProvider: 'assemblyai',
+  // AssemblyAI mishears Vietnamese tones too often; Gemini 3.5 Transcribe is the default for VI
+  sttLanguageProviders: { vi: 'gemini-transcribe' },
+  sttKeyterms: [],
+  uiLanguage: 'en',
   liveRecording: { defaultSourceLang: 'en', defaultTranslateLang: 'vi' },
 }
 

@@ -45,7 +45,7 @@ apps/server/src/
   routes/ws.ts             — WebSocket handler
   routes/translate.ts      — POST /api/translate/segment
   report/generator.ts      — Gemini meeting minutes
-  llm/router.ts            — gemini-2.5-flash (sensitive/final) + OpenRouter free (draft)
+  llm/router.ts            — config.geminiModel, mặc định gemini-3.8-flash (sensitive/final) + OpenRouter free (draft)
 
 apps/web/src/
   hooks/useLiveRecording.ts   — toàn bộ recording logic + translation state
@@ -61,7 +61,7 @@ apps/web/src/
 - Double-close ERR_INVALID_STATE → `closeStream()` helper set null trước khi close
 - Server crash unhandled rejection → `process.on('unhandledRejection')` + try/catch transcriber.close()
 - `exactOptionalPropertyTypes: true` → conditional spread `...(x !== undefined && { x })`
-- AssemblyAI streaming KHÔNG hỗ trợ tiếng Việt (chỉ batch mới hỗ trợ)
+- (Cũ, đã hết đúng từ 12/2026) AssemblyAI streaming không hỗ trợ tiếng Việt. STT-3.7 Realtime đã hỗ trợ
 - `tsx` (no watch) — không dùng `tsx watch` vì server restart mỗi lần save
 
 ---

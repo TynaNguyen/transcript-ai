@@ -4,6 +4,9 @@ import { formatDuration } from '@transcript/shared'
 import { useLiveRecording } from '../hooks/useLiveRecording.js'
 import { useAppSettings } from '../App.js'
 import LiveTranscriptFeed from '../components/LiveTranscriptFeed.js'
+import PauseButton from '../components/PauseButton.js'
+import { useT } from '../i18n/index.js'
+import { languageName } from '../i18n/language-names.js'
 
 export default function CompactRecordingPage() {
   const { settings } = useAppSettings()
@@ -14,8 +17,10 @@ export default function CompactRecordingPage() {
     status, lines, sessionId, reportId,
     errorMessage, duration, translateLang, setTranslateLang,
     sourceLang, setSourceLang, startRecording, stopRecording,
+    isPaused, togglePause,
   } = useLiveRecording({ initialSourceLang: defaultSourceLang, initialTranslateLang: defaultTranslateLang })
 
+  const t = useT()
   const [isPinned, setIsPinned] = useState(true)
   const [speakerNames] = useState<Record<string, string>>({})
 
@@ -40,7 +45,7 @@ export default function CompactRecordingPage() {
 
         {status === 'recording' ? (
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+            <span className={`w-2 h-2 rounded-full shrink-0 ${isPaused ? 'bg-amber-500' : 'bg-red-500 animate-pulse'}`} />
             <span className="font-mono text-small tabular-nums text-text font-semibold">
               {formatDuration(duration)}
             </span>
@@ -51,19 +56,22 @@ export default function CompactRecordingPage() {
 
         <div className="ml-auto no-drag flex items-center gap-1.5">
           {status === 'recording' && (
+            <PauseButton isPaused={isPaused} onToggle={togglePause} compact />
+          )}
+          {status === 'recording' && (
             <button
               onClick={stopRecording}
               className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white
                          text-small font-semibold px-3 py-1 rounded-md transition-colors"
             >
               <Square size={11} fill="currentColor" />
-              Stop
+              {t('live.stop')}
             </button>
           )}
 
           <button
             onClick={() => window.electronCompact?.openMainApp()}
-            title="Open Transcript AI"
+            title={t('compact.openMain')}
             className="w-7 h-7 flex items-center justify-center rounded-md text-text-3
                        hover:text-text hover:bg-border transition-colors"
           >
@@ -72,7 +80,7 @@ export default function CompactRecordingPage() {
 
           <button
             onClick={togglePin}
-            title={isPinned ? 'Unpin' : 'Pin on top'}
+            title={isPinned ? t('compact.unpin') : t('compact.pin')}
             className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors ${
               isPinned
                 ? 'text-primary bg-primary/10 hover:bg-primary/20'
@@ -84,6 +92,7 @@ export default function CompactRecordingPage() {
 
           <button
             onClick={() => window.close()}
+            title={t('compact.close')}
             className="w-7 h-7 flex items-center justify-center rounded-md text-text-3
                        hover:text-text hover:bg-border transition-colors"
           >
@@ -100,9 +109,9 @@ export default function CompactRecordingPage() {
           <div className="flex-1 flex flex-col justify-between p-4 gap-3">
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <p className="text-tiny text-text-3 font-medium uppercase tracking-widest">Speaking</p>
+                <p className="text-tiny text-text-3 font-medium uppercase tracking-widest">{t('live.spokenLanguage')}</p>
                 <div className="flex gap-1.5 flex-wrap">
-                  {([null, 'vi', 'en'] as const).map((lang) => (
+                  {([null, 'vi', 'en', 'fr'] as const).map((lang) => (
                     <button
                       key={lang ?? 'auto'}
                       onClick={() => setSourceLang(lang)}
@@ -112,14 +121,14 @@ export default function CompactRecordingPage() {
                           : 'border-border text-text-2 hover:text-text hover:border-border-2'
                       }`}
                     >
-                      {lang === null ? 'Auto' : lang === 'vi' ? 'Tiếng Việt' : 'English'}
+                      {lang === null ? t('common.auto') : languageName(lang)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-tiny text-text-3 font-medium uppercase tracking-widest">Translate to</p>
+                <p className="text-tiny text-text-3 font-medium uppercase tracking-widest">{t('live.translateTo')}</p>
                 <div className="flex gap-1.5 flex-wrap">
                   {([null, 'vi', 'en', 'fr'] as const).map((lang) => (
                     <button
@@ -131,7 +140,7 @@ export default function CompactRecordingPage() {
                           : 'border-border text-text-2 hover:text-text hover:border-border-2'
                       }`}
                     >
-                      {lang === null ? 'Off' : lang === 'vi' ? 'Tiếng Việt' : lang === 'en' ? 'English' : 'Français'}
+                      {lang === null ? t('common.off') : languageName(lang)}
                     </button>
                   ))}
                 </div>
@@ -143,7 +152,7 @@ export default function CompactRecordingPage() {
               className="btn-primary w-full flex items-center justify-center gap-2 py-2.5"
             >
               <Mic size={15} />
-              Start Recording
+              {t('common.startRecording')}
             </button>
           </div>
         )}
@@ -153,7 +162,7 @@ export default function CompactRecordingPage() {
           <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
             {lines.length === 0 ? (
               <div className="h-full flex items-center justify-center">
-                <p className="text-small text-text-3">Listening…</p>
+                <p className="text-small text-text-3">{t('compact.listening')}</p>
               </div>
             ) : (
               <LiveTranscriptFeed lines={lines} speakerNames={speakerNames} />
@@ -165,7 +174,7 @@ export default function CompactRecordingPage() {
         {status === 'processing' && (
           <div className="flex-1 flex items-center justify-center gap-3">
             <div className="w-5 h-5 border-2 border-border border-t-primary rounded-full animate-spin" />
-            <p className="text-small text-text-2">Generating report…</p>
+            <p className="text-small text-text-2">{t('compact.generating')}</p>
           </div>
         )}
 
@@ -174,7 +183,7 @@ export default function CompactRecordingPage() {
           <div className="p-4 flex items-center gap-3">
             <p className="text-small text-red-600 flex-1">{errorMessage}</p>
             <button onClick={() => window.location.reload()} className="text-tiny text-text-2 underline shrink-0">
-              Retry
+              {t('common.tryAgain')}
             </button>
           </div>
         )}

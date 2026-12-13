@@ -43,6 +43,11 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [loading, setLoading] = useState(true)
 
+  // Let the browser know the page language (screen readers, hyphenation)
+  useEffect(() => {
+    document.documentElement.lang = settings?.uiLanguage ?? 'en'
+  }, [settings?.uiLanguage])
+
   useEffect(() => {
     api.settings.get()
       .then((s) => { setSettings(s); setLoading(false) })

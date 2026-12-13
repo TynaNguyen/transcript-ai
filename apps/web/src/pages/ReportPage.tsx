@@ -14,7 +14,8 @@ import { ArrowLeft, Download, Globe, Copy, Check, Send, Loader2, MessageSquare, 
 import { api } from '../api/client.js'
 import type { ChatMessage } from '../api/client.js'
 import type { Language, SessionCostSummary } from '@transcript/shared'
-import { LANGUAGE_LABELS } from '@transcript/shared'
+import { useT } from '../i18n/index.js'
+import { languageName } from '../i18n/language-names.js'
 
 function formatCost(usd: number): string {
   if (usd === 0) return '$0.000'
@@ -57,6 +58,7 @@ const TRANSLATE_LANGS: { lang: 'en' | 'fr' | 'vi'; label: string }[] = [
 export default function ReportPage() {
   const { sessionId, reportId } = useParams<{ sessionId: string; reportId: string }>()
   const navigate = useNavigate()
+  const t = useT()
   const location = useLocation()
   const initialCost = (location.state as { cost?: SessionCostSummary } | null)?.cost ?? null
 
@@ -207,7 +209,7 @@ export default function ReportPage() {
       addUsage(result.llmUsage)
     } catch (err) {
       setChatMessages((prev) => prev.filter((m) => m.id !== 'tmp-user'))
-      setChatError(err instanceof Error ? err.message : 'Failed to get a response')
+      setChatError(err instanceof Error ? err.message : t('report.chatFailed'))
     } finally {
       setChatLoading(false)
     }
@@ -280,7 +282,7 @@ export default function ReportPage() {
           className="flex items-center gap-1.5 text-small text-text-2 hover:text-text transition-colors"
         >
           <ArrowLeft size={15} />
-          Sessions
+          {t('nav.sessions')}
         </button>
 
         <div className="h-4 w-px bg-border" />
@@ -305,10 +307,11 @@ export default function ReportPage() {
         ) : (
           <button
             onClick={() => { setTitleValue(sessionTitle); setEditingTitle(true) }}
+            title={t('sessions.rename')}
             className="flex items-center gap-1.5 group text-left"
           >
             <h1 className="text-heading font-semibold truncate max-w-xs">
-              {sessionTitle || 'Meeting Report'}
+              {sessionTitle || t('report.defaultTitle')}
             </h1>
             <Pencil size={13} className="text-text-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
           </button>
@@ -340,7 +343,7 @@ export default function ReportPage() {
             className="btn-secondary py-2 px-3 flex items-center gap-1.5 text-small"
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('report.copied') : t('report.copy')}
           </button>
 
           {/* Download audio — live sessions only */}
@@ -350,7 +353,7 @@ export default function ReportPage() {
               className="btn-secondary py-2 px-3 flex items-center gap-1.5 text-small"
             >
               <Download size={14} />
-              Audio
+              {t('report.audio')}
             </button>
           )}
 
@@ -361,7 +364,7 @@ export default function ReportPage() {
               className="btn-secondary py-2 px-3 flex items-center gap-1.5 text-small"
             >
               <Download size={14} />
-              Export
+              {t('report.export')}
               <ChevronDown size={13} className={`transition-transform ${exportOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -387,7 +390,7 @@ export default function ReportPage() {
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-small text-text hover:bg-surface-2 transition-colors"
                 >
                   <Printer size={13} className="text-text-2" />
-                  Print / PDF
+                  {t('report.print')}
                 </button>
               </div>
             )}
@@ -412,7 +415,7 @@ export default function ReportPage() {
           {translating && (
             <div className="flex items-center gap-2 text-small text-text-2 mb-4">
               <div className="w-4 h-4 border border-border border-t-primary rounded-full animate-spin" />
-              Translating to {LANGUAGE_LABELS[activeLang]}...
+              {t('report.translatingTo', { language: languageName(activeLang) })}
             </div>
           )}
 
@@ -436,20 +439,20 @@ export default function ReportPage() {
               <div className="card p-4 space-y-2 flex-none">
                 <div className="flex items-center gap-2 mb-1">
                   <Coins size={14} className="text-text-2" />
-                  <span className="text-tiny font-semibold uppercase tracking-wide text-text-2">Token usage</span>
+                  <span className="text-tiny font-semibold uppercase tracking-wide text-text-2">{t('report.tokenUsage')}</span>
                   <span className="ml-auto text-small font-semibold text-primary">
-                    {formatCost(accUsage.report.costUsd + accUsage.extraCost)} total
+                    {t('report.total', { cost: formatCost(accUsage.report.costUsd + accUsage.extraCost) })}
                   </span>
                 </div>
                 <div className="flex justify-between text-small">
-                  <span className="text-text-2">Report ({accUsage.report.model})</span>
+                  <span className="text-text-2">{t('report.reportModel', { model: accUsage.report.model })}</span>
                   <span className="font-mono tabular-nums text-text-2">
                     {(accUsage.report.inputTokens + accUsage.report.outputTokens).toLocaleString()} tok · {formatCost(accUsage.report.costUsd)}
                   </span>
                 </div>
                 {accUsage.extraTokens > 0 && (
                   <div className="flex justify-between text-small">
-                    <span className="text-text-2">Chat + translation</span>
+                    <span className="text-text-2">{t('report.chatAndTranslation')}</span>
                     <span className="font-mono tabular-nums text-text-2">
                       {accUsage.extraTokens.toLocaleString()} tok · {formatCost(accUsage.extraCost)}
                     </span>
@@ -460,14 +463,14 @@ export default function ReportPage() {
 
             <div className="flex items-center gap-2 flex-none">
               <MessageSquare size={15} className="text-text-2" />
-              <h2 className="text-small font-semibold text-text">Ask about this content</h2>
+              <h2 className="text-small font-semibold text-text">{t('report.askTitle')}</h2>
             </div>
 
             {/* Message history — fills remaining space */}
             <div className="card p-4 flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto">
               {chatMessages.length === 0 && !chatLoading && (
                 <p className="text-small text-text-3 text-center mt-8">
-                  Ask anything about this session — Gemini has the full context.
+                  {t('report.askEmpty')}
                 </p>
               )}
 
@@ -494,7 +497,7 @@ export default function ReportPage() {
                 <div className="flex justify-start">
                   <div className="bg-surface-2 rounded-xl rounded-tl-sm px-3 py-2 text-small text-text-2 flex items-center gap-2">
                     <Loader2 size={13} className="animate-spin" />
-                    Thinking…
+                    {t('report.thinking')}
                   </div>
                 </div>
               )}
@@ -511,12 +514,13 @@ export default function ReportPage() {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask a question…"
+                placeholder={t('report.askPlaceholder')}
                 disabled={chatLoading}
                 className="input flex-1 text-small"
               />
               <button
                 type="submit"
+                title={t('report.send')}
                 disabled={!chatInput.trim() || chatLoading}
                 className="btn-primary px-3 py-2 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
               >

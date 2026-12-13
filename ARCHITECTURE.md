@@ -165,7 +165,7 @@ translations   (id, report_id|transcript_id, target_lang, content, created_at)
 
 **Backend:**
 - `apps/server/src/ingestors/live.ts` — startLiveSession / appendBatchChunk / finalizeLiveSession
-- `apps/server/src/stt/adapter.ts` — AssemblyAI v3 streaming (`client.streaming.transcriber()`) + batch
+- `apps/server/src/stt/adapter.ts` — AssemblyAI v3 streaming (`client.streaming.transcriber()`, model `assemblyai-stt-3-7-realtime-agent`, cần end_of_turn nhanh để dịch live) + batch (`speech_models: ['assemblyai-stt-3-7', 'universal-2']`), keyterms từ Settings
 - `apps/server/src/routes/ws.ts` — WebSocket handler, PCM streaming → STT → partial_transcript
 - `apps/server/src/routes/translate.ts` — POST /api/translate/segment (per-sentence real-time translation)
 - `apps/server/src/report/generator.ts` — Gemini meeting minutes from NormalizedContent
@@ -184,7 +184,8 @@ translations   (id, report_id|transcript_id, target_lang, content, created_at)
 - 2-pass: streaming PCM → realtime UX, MediaRecorder WebM → batch accuracy sau Stop
 - Server-side audio buffer 1600 bytes (50ms min chunk AssemblyAI requirement)
 - `minTurnSilence: 300`, `endOfTurnConfidenceThreshold: 0.6` → tách câu nhanh hơn
-- AssemblyAI streaming KHÔNG hỗ trợ tiếng Việt (chỉ batch mới hỗ trợ)
+- Provider theo ngôn ngữ nói: `settings.sttLanguageProviders` (mặc định `vi` → `gemini-transcribe`, file `stt/gemini-transcribe.ts`). Gemini Live tối đa 10 phút/phiên → tự mở phiên mới sau 9 phút; live không có speaker label, bản cuối (sau Stop) có diarization (tối đa 30 phút, quá thì chạy lại không diarization)
+- AssemblyAI STT-3.7 (cả streaming lẫn batch) hỗ trợ 32 ngôn ngữ, có tiếng Việt (12/2026). Model cũ `universal-3-5-pro` streaming tắt ngày 1/2/2027
 - Real-time translation per sentence qua `/api/translate/segment` (Gemini)
 
 ### 🔜 Phase 2 — Multi-source Ingestors (NEXT)

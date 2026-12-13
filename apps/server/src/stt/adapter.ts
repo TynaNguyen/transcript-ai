@@ -13,26 +13,54 @@ import type { TranscriptSegment, PartialTranscript } from '@transcript/shared'
 import { STT_SAMPLE_RATE } from '@transcript/shared'
 import { config } from '../config.js'
 import { getSettings } from '../settings/store.js'
+import { createGeminiTranscribeAdapter } from './gemini-transcribe.js'
+import type { AppSettings, SttLanguage, SttProvider } from '@transcript/shared'
+
+export interface SttFileOptions {
+  /** How many people speak, if the user knows. Stops one voice being split into several speakers. */
+  speakersExpected?: number
+  /** Spoken language chosen by the user (undefined = auto-detect). Also picks the provider. */
+  languageCode?: string
+  /** Languages used during a session where the user switched language (auto-detect is used) */
+  languagesUsed?: string[]
+}
+
+export type SttStreamOptions = SttFileOptions
 
 export interface STTAdapter {
-  transcribeFile(filePath: string): Promise<TranscriptSegment[]>
+  transcribeFile(filePath: string, options?: SttFileOptions): Promise<TranscriptSegment[]>
   streamTranscribe(
     audioStream: ReadableStream<Uint8Array>,
-    options?: { languageCode?: string },
+    options?: SttStreamOptions,
   ): AsyncIterable<PartialTranscript>
 }
 
 // ── AssemblyAI ─────────────────────────────────────────────────────────────────
 
-function createAssemblyAIAdapter(apiKey: string): STTAdapter {
+/** File/batch: STT-3.7 (32 languages incl. VI), Universal-2 only for languages outside that set */
+const ASSEMBLYAI_BATCH_MODELS = ['assemblyai-stt-3-7', 'universal-2']
+/**
+ * Live: the "-agent" model ($0.45/hr). The plain "-realtime" model ($0.30/hr) does not
+ * close turns quickly, and live translation only fires on end_of_turn — so lines never
+ * got translated with it. The agent model has documented min/max turn silence.
+ */
+const ASSEMBLYAI_STREAMING_MODEL = 'assemblyai-stt-3-7-realtime-agent'
+
+function createAssemblyAIAdapter(apiKey: string, keyterms: string[] = []): STTAdapter {
   const client = new AssemblyAI({ apiKey })
 
   return {
-    async transcribeFile(filePath: string): Promise<TranscriptSegment[]> {
+    async transcribeFile(filePath: string, options?: SttFileOptions): Promise<TranscriptSegment[]> {
       const transcript = await client.transcripts.transcribe({
         audio: filePath,
+        speech_models: ASSEMBLYAI_BATCH_MODELS,
         speaker_labels: true,
         language_detection: true,
+        // STT-3.7 keeps fillers ("ừm", "uh") by default — drop them for readable reports
+        disfluencies: false,
+        format_text: true,
+        ...(keyterms.length > 0 && { keyterms_prompt: keyterms }),
+        ...(options?.speakersExpected !== undefined && { speakers_expected: options.speakersExpected }),
       })
 
       if (transcript.status === 'error') {
@@ -60,13 +88,12 @@ function createAssemblyAIAdapter(apiKey: string): STTAdapter {
 
     async *streamTranscribe(
       audioStream: ReadableStream<Uint8Array>,
-      options?: { languageCode?: string },
+      options?: SttStreamOptions,
     ): AsyncIterable<PartialTranscript> {
       // AssemblyAI v3 Streaming API (wss://streaming.assemblyai.com/v3/ws)
-      // language_code: 'en' gives word-by-word partials for English.
-      // languageDetection: true is used for auto-detect or when language_code not set.
+      // languageCodes steers toward the chosen language; without it the model auto-detects.
       const langOpts = options?.languageCode
-        ? { language_code: options.languageCode }
+        ? { languageCodes: [options.languageCode] }
         : { languageDetection: true }
 
       console.warn('[STT] streamTranscribe lang:', options?.languageCode ?? 'auto-detect')
@@ -75,14 +102,15 @@ function createAssemblyAIAdapter(apiKey: string): STTAdapter {
         sampleRate: STT_SAMPLE_RATE,
         encoding: 'pcm_s16le',
         speakerLabels: true,
-        speechModel: 'universal-3-5-pro',
+        speechModel: ASSEMBLYAI_STREAMING_MODEL,
         ...langOpts,
         includePartialTurns: true,
-        // Aggressive turn splitting for low-latency display:
-        // 100ms silence → end turn (default 600ms, previously 300ms)
+        // A pause of 100ms starts the end-of-turn check; 1s of silence always ends the turn.
+        // Each ended turn = one line that gets translated.
         minTurnSilence: 100,
-        // End turn earlier when model is 40% confident (was 0.6)
-        endOfTurnConfidenceThreshold: 0.4,
+        maxTurnSilence: 1000,
+        ...(keyterms.length > 0 && { keytermsPrompt: keyterms }),
+        ...(options?.speakersExpected !== undefined && { maxSpeakers: options.speakersExpected }),
       })
 
       const queue: PartialTranscript[] = []
@@ -219,7 +247,7 @@ function createDeepgramAdapter(apiKey: string): STTAdapter {
       }))
     },
 
-    async *streamTranscribe(_audioStream: ReadableStream<Uint8Array>, _options?: { languageCode?: string }): AsyncIterable<PartialTranscript> {
+    async *streamTranscribe(_audioStream: ReadableStream<Uint8Array>, _options?: SttStreamOptions): AsyncIterable<PartialTranscript> {
       // TODO: implement Deepgram live streaming
       throw new Error('Deepgram streaming not yet implemented')
     },
@@ -254,8 +282,9 @@ function createGeminiSTTAdapter(apiKey: string): STTAdapter {
   const fileManager = new GoogleAIFileManager(apiKey)
 
   const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    generationConfig: { thinkingConfig: { thinkingBudget: 0 } } as object,
+    model: config.geminiModel,
+    // Gemini 3.x: thinkingLevel replaces thinkingBudget; 'minimal' keeps extraction fast
+    generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } as object,
   })
 
   async function waitForFile(name: string): Promise<void> {
@@ -328,7 +357,7 @@ Rules:
 
     async *streamTranscribe(
       audioStream: ReadableStream<Uint8Array>,
-      options?: { languageCode?: string },
+      options?: SttStreamOptions,
     ): AsyncIterable<PartialTranscript> {
       const langHint = options?.languageCode
         ? `The audio is in language code "${options.languageCode}". `
@@ -406,16 +435,33 @@ Rules:
  *
  * Key resolution: settings file first, then env var fallback.
  */
+/** Provider for this spoken language (Settings → per-language), else the default provider */
+function pickProvider(settings: AppSettings, languageCode: string | undefined, languagesUsed: string[] = []): SttProvider {
+  const candidates = languageCode ? [languageCode] : languagesUsed
+  for (const lang of candidates) {
+    const byLanguage = settings.sttLanguageProviders?.[lang as SttLanguage]
+    if (byLanguage) return byLanguage
+  }
+  return settings.sttProvider || config.sttProvider
+}
+
+function geminiKey(settings: AppSettings): string {
+  const key = settings.apiKeys.gemini || config.geminiApiKey
+  if (!key) throw new Error('Gemini API key not configured. Go to Settings to add your key.')
+  return key
+}
+
 export const stt: STTAdapter = {
-  async transcribeFile(filePath: string): Promise<TranscriptSegment[]> {
+  async transcribeFile(filePath: string, options?: SttFileOptions): Promise<TranscriptSegment[]> {
     const settings = await getSettings()
-    const provider = settings.sttProvider || config.sttProvider
+    const provider = pickProvider(settings, options?.languageCode, options?.languagesUsed)
+    console.warn('[STT] transcribeFile provider:', provider, 'lang:', options?.languageCode ?? 'auto')
 
     switch (provider) {
       case 'assemblyai': {
         const key = settings.apiKeys.assemblyai || config.assemblyaiKey
         if (!key) throw new Error('AssemblyAI API key not configured. Go to Settings to add your key.')
-        return createAssemblyAIAdapter(key).transcribeFile(filePath)
+        return createAssemblyAIAdapter(key, settings.sttKeyterms).transcribeFile(filePath, options)
       }
       case 'deepgram': {
         const key = settings.apiKeys.deepgram || config.deepgramKey
@@ -427,6 +473,8 @@ export const stt: STTAdapter = {
         if (!key) throw new Error('Gemini API key not configured. Go to Settings to add your key.')
         return createGeminiSTTAdapter(key).transcribeFile(filePath)
       }
+      case 'gemini-transcribe':
+        return createGeminiTranscribeAdapter(geminiKey(settings), settings.sttKeyterms).transcribeFile(filePath, options)
       default:
         throw new Error(`Unknown STT provider: ${String(provider)}`)
     }
@@ -434,12 +482,16 @@ export const stt: STTAdapter = {
 
   async *streamTranscribe(
     audioStream: ReadableStream<Uint8Array>,
-    options?: { languageCode?: string },
+    options?: SttStreamOptions,
   ): AsyncIterable<PartialTranscript> {
     const settings = await getSettings()
-    const provider = settings.sttProvider || config.sttProvider
+    const provider = pickProvider(settings, options?.languageCode)
+    console.warn('[STT] streamTranscribe provider:', provider)
 
     switch (provider) {
+      case 'gemini-transcribe':
+        yield* createGeminiTranscribeAdapter(geminiKey(settings), settings.sttKeyterms).streamTranscribe(audioStream, options)
+        return
       case 'gemini': {
         const key = settings.apiKeys.gemini || config.geminiApiKey
         if (!key) throw new Error('Gemini API key not configured.')
@@ -453,10 +505,10 @@ export const stt: STTAdapter = {
         return
       }
       default: {
-        // assemblyai — universal-3-5-pro handles VI, EN, and 16 other languages natively
+        // assemblyai — STT-3.7 Realtime handles VI, EN, FR and 29 other languages
         const key = settings.apiKeys.assemblyai || config.assemblyaiKey
         if (!key) throw new Error('AssemblyAI API key not configured. Go to Settings to add your key.')
-        yield* createAssemblyAIAdapter(key).streamTranscribe(audioStream, options)
+        yield* createAssemblyAIAdapter(key, settings.sttKeyterms).streamTranscribe(audioStream, options)
       }
     }
   },

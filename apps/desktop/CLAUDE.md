@@ -93,3 +93,5 @@ GitHub Actions (`.github/workflows/release.yml`) trigger khi push tag `v*`:
 **Dev server conflict:** Packaged app check port 3001 — nếu dev server đang chạy, app dùng nhầm dev server (không có `ELECTRON_WEB_ROOT`) → hiện 404. Tắt `npm run dev` trước khi test production app. Kiểm tra: `http://localhost:3001/debug-env` — nếu thấy `nodeEnv: "development"` thì đang bị conflict.
 
 **Stale .js artifacts:** Không được chạy `tsc` trong `apps/web/` mà thiếu `noEmit: true` — sẽ sinh `.js` cạnh `.tsx`, Vite load nhầm file cũ → blank screen. `apps/web/tsconfig.json` đã có `"noEmit": true`.
+
+**Stale .js trong `packages/shared/src/`:** thư mục này có sẵn `.js` biên dịch nằm cạnh `.ts`, và Vite/tsx đọc file `.js` đó. Sửa type/constant trong shared mà không biên dịch lại thì app trắng trang (export mới không tồn tại). Sau khi sửa shared, chạy: `cd packages/shared && npx tsc -p . --outDir src`.
