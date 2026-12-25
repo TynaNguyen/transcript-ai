@@ -152,6 +152,8 @@ export type SttProvider = 'assemblyai' | 'deepgram' | 'gemini' | 'gladia' | 'gem
 export type SttLanguage = 'vi' | 'en' | 'fr';
 /** Language of the app's buttons and labels (not the spoken language) */
 export type UiLanguage = 'en' | 'vi' | 'fr';
+/** What the live recorder listens to */
+export type AudioSource = 'mic' | 'mic+system' | 'system';
 export interface AppSettings {
     apiKeys: {
         gemini: string;
@@ -173,6 +175,8 @@ export interface AppSettings {
         defaultSourceLang: string | null;
         /** Language code to translate to, null = off */
         defaultTranslateLang: 'en' | 'fr' | 'vi' | null;
+        /** Microphone, the computer's sound, or both (system sound: Windows only for now) */
+        defaultAudioSource: AudioSource;
     };
 }
 //# sourceMappingURL=index.d.ts.map

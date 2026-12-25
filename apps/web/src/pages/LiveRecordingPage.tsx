@@ -17,6 +17,8 @@ import Waveform from '../components/Waveform.js'
 import LiveTranscriptFeed from '../components/LiveTranscriptFeed.js'
 import PauseButton from '../components/PauseButton.js'
 import ChoiceButtons from '../components/ChoiceButtons.js'
+import { canCaptureSystemAudio, SYSTEM_AUDIO_UNAVAILABLE } from '../hooks/audio-capture.js'
+import type { AudioSource } from '@transcript/shared'
 import SpeakerRenameList from '../components/SpeakerRenameList.js'
 import { api } from '../api/client.js'
 import { useT } from '../i18n/index.js'
@@ -32,13 +34,19 @@ export default function LiveRecordingPage() {
   const { settings } = useAppSettings()
   const defaultSourceLang = settings?.liveRecording.defaultSourceLang ?? 'en'
   const defaultTranslateLang = settings?.liveRecording.defaultTranslateLang ?? 'vi'
+  const systemAudioSupported = canCaptureSystemAudio()
   const {
     status, lines, sessionId, reportId, sessionCost, errorMessage,
     audioLevel, duration, recordedDuration,
     translateLang, setTranslateLang, sourceLang, setSourceLang,
     speakersExpected, setSpeakersExpected, isPaused, togglePause,
     startRecording, stopRecording, downloadAudio,
-  } = useLiveRecording({ initialSourceLang: defaultSourceLang, initialTranslateLang: defaultTranslateLang })
+    audioSource, setAudioSource,
+  } = useLiveRecording({
+    initialSourceLang: defaultSourceLang,
+    initialTranslateLang: defaultTranslateLang,
+    initialAudioSource: systemAudioSupported ? (settings?.liveRecording.defaultAudioSource ?? 'mic') : 'mic',
+  })
 
   const [speakerNames, setSpeakerNames] = useState<Record<string, string>>({})
   const speakers = [...new Set(lines.map((l) => l.speaker))]
@@ -46,6 +54,11 @@ export default function LiveRecordingPage() {
   const spokenOptions = SPOKEN_LANGS.map((v) => ({ value: v, label: v === null ? t('common.auto') : languageName(v) }))
   const translateOptions = TRANSLATE_LANGS.map((v) => ({ value: v, label: v === null ? t('common.off') : languageName(v) }))
   const speakerOptions = SPEAKER_COUNTS.map((v) => ({ value: v, label: v === null ? t('common.auto') : String(v) }))
+  const audioOptions: { value: AudioSource; label: string }[] = [
+    { value: 'mic', label: t('audio.mic') },
+    { value: 'mic+system', label: t('audio.micAndSystem') },
+    { value: 'system', label: t('audio.system') },
+  ]
 
   function handleRenameSpeaker(label: string, name: string) {
     setSpeakerNames((prev) => ({ ...prev, [label]: name }))
@@ -151,6 +164,21 @@ export default function LiveRecordingPage() {
 
               <div>
                 <div className="flex items-center gap-2 mb-2">
+                  <Mic size={14} className="text-text-2" />
+                  <span className="text-body font-medium">{t('audio.source')}</span>
+                </div>
+                {systemAudioSupported ? (
+                  <>
+                    <ChoiceButtons options={audioOptions} value={audioSource} onChange={setAudioSource} />
+                    <p className="text-tiny text-text-3 mt-1">{t('audio.hint')}</p>
+                  </>
+                ) : (
+                  <p className="text-small text-text-3">{t('audio.windowsOnly')}</p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2 mb-2">
                   <Users size={14} className="text-text-2" />
                   <span className="text-body font-medium">{t('live.speakerCount')}</span>
                 </div>
@@ -198,7 +226,9 @@ export default function LiveRecordingPage() {
                 <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-body font-medium text-red-700">{t('live.failed')}</p>
-                  <p className="text-small text-red-600 mt-1">{errorMessage}</p>
+                  <p className="text-small text-red-600 mt-1">
+                    {errorMessage === SYSTEM_AUDIO_UNAVAILABLE ? t('audio.unavailable') : errorMessage}
+                  </p>
                   <button onClick={() => window.location.reload()} className="btn-secondary mt-4 text-small py-2">
                     {t('common.tryAgain')}
                   </button>

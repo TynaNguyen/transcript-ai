@@ -30,6 +30,7 @@ const settingsPatchSchema = z.object({
     .object({
       defaultSourceLang: z.string().nullable().optional(),
       defaultTranslateLang: z.enum(['en', 'fr', 'vi']).nullable().optional(),
+      defaultAudioSource: z.enum(['mic', 'mic+system', 'system']).optional(),
     })
     .optional(),
 })

@@ -2,6 +2,13 @@ import type { MessageKey } from './en.js'
 
 /** Tiếng Việt — must have every key in en.ts (TypeScript checks this). */
 export const vi: Record<MessageKey, string> = {
+  "audio.hint": "Âm thanh máy là tiếng phát ra từ Teams, Zoom hay YouTube. Khi chọn cả hai, nên đeo tai nghe để giọng không bị thu hai lần.",
+  "audio.mic": "Micro",
+  "audio.micAndSystem": "Micro + âm thanh máy",
+  "audio.source": "Nguồn âm thanh",
+  "audio.system": "Chỉ âm thanh máy",
+  "audio.unavailable": "Không thu được âm thanh máy. Nếu dùng Chrome, hãy tick \"Share system audio\" khi chọn màn hình. Nếu dùng app, hãy mở lại app rồi thử lại.",
+  "audio.windowsOnly": "Thu âm thanh máy hiện chỉ có trên Windows. Trên Mac, app chỉ dùng micro.",
   "common.auto": "Tự động",
   "common.off": "Tắt",
   "common.somethingWrong": "Đã có lỗi xảy ra",
@@ -111,6 +118,7 @@ export const vi: Record<MessageKey, string> = {
   "sessions.selected": "Đã chọn {n}",
   "settings.apiKeys": "API key",
   "settings.apiKeysDetail": "Chỉ lưu trên máy này. Chỉ gửi tới đúng nhà cung cấp AI khi bạn dùng app.",
+  "settings.defaultAudioSource": "Nguồn âm thanh mặc định",
   "settings.defaultSpoken": "Ngôn ngữ nói mặc định",
   "settings.defaultTranslate": "Ngôn ngữ dịch mặc định",
   "settings.geminiKey": "API key Google Gemini (bắt buộc)",

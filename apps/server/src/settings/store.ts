@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sttLanguageProviders: { vi: 'gemini-transcribe' },
   sttKeyterms: [],
   uiLanguage: 'en',
-  liveRecording: { defaultSourceLang: 'en', defaultTranslateLang: 'vi' },
+  liveRecording: { defaultSourceLang: 'en', defaultTranslateLang: 'vi', defaultAudioSource: 'mic' },
 }
 
 let _cache: AppSettings | null = null

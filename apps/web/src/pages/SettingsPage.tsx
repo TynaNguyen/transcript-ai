@@ -6,6 +6,8 @@ import { api } from '../api/client.js'
 import { useAppSettings } from '../App.js'
 import KeytermsField from '../components/KeytermsField.js'
 import LanguageSwitcher from '../components/LanguageSwitcher.js'
+import ChoiceButtons from '../components/ChoiceButtons.js'
+import { canCaptureSystemAudio } from '../hooks/audio-capture.js'
 import { useT, type MessageKey } from '../i18n/index.js'
 import { languageName } from '../i18n/language-names.js'
 
@@ -309,6 +311,23 @@ export default function SettingsPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <p className="text-small font-medium text-text mb-2">{t('settings.defaultAudioSource')}</p>
+            {canCaptureSystemAudio() ? (
+              <ChoiceButtons
+                options={[
+                  { value: 'mic' as const, label: t('audio.mic') },
+                  { value: 'mic+system' as const, label: t('audio.micAndSystem') },
+                  { value: 'system' as const, label: t('audio.system') },
+                ]}
+                value={settings.liveRecording.defaultAudioSource ?? 'mic'}
+                onChange={(v) => updateLiveRecording('defaultAudioSource', v)}
+              />
+            ) : (
+              <p className="text-tiny text-text-3">{t('audio.windowsOnly')}</p>
+            )}
           </div>
 
           <div>

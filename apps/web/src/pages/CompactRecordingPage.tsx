@@ -5,6 +5,7 @@ import { useLiveRecording } from '../hooks/useLiveRecording.js'
 import { useAppSettings } from '../App.js'
 import LiveTranscriptFeed from '../components/LiveTranscriptFeed.js'
 import PauseButton from '../components/PauseButton.js'
+import { canCaptureSystemAudio } from '../hooks/audio-capture.js'
 import { useT } from '../i18n/index.js'
 import { languageName } from '../i18n/language-names.js'
 
@@ -18,7 +19,11 @@ export default function CompactRecordingPage() {
     errorMessage, duration, translateLang, setTranslateLang,
     sourceLang, setSourceLang, startRecording, stopRecording,
     isPaused, togglePause,
-  } = useLiveRecording({ initialSourceLang: defaultSourceLang, initialTranslateLang: defaultTranslateLang })
+  } = useLiveRecording({
+    initialSourceLang: defaultSourceLang,
+    initialTranslateLang: defaultTranslateLang,
+    initialAudioSource: canCaptureSystemAudio() ? (settings?.liveRecording.defaultAudioSource ?? 'mic') : 'mic',
+  })
 
   const t = useT()
   const [isPinned, setIsPinned] = useState(true)

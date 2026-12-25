@@ -12,6 +12,8 @@ import type { PartialTranscript, TranscriptSegment, SessionCostSummary } from '@
 import { WS_RECONNECT_DELAY_MS, WS_MAX_RECONNECT_ATTEMPTS, STT_SAMPLE_RATE } from '@transcript/shared'
 import { api } from '../api/client.js'
 import { splitFinishedSentences } from './sentence-pieces.js'
+import { openAudioStreams, stopStreams } from './audio-capture.js'
+import type { AudioSource } from '@transcript/shared'
 
 export type RecordingStatus = 'idle' | 'recording' | 'processing' | 'done' | 'error'
 
@@ -39,6 +41,8 @@ interface UseLiveRecordingReturn {
   setTranslateLang: (lang: 'en' | 'fr' | 'vi' | null) => void
   sourceLang: string | null
   setSourceLang: (lang: string | null) => void
+  audioSource: AudioSource
+  setAudioSource: (source: AudioSource) => void
   /** Number of people speaking, null = let the model decide */
   speakersExpected: number | null
   setSpeakersExpected: (n: number | null) => void
@@ -77,10 +81,19 @@ const TRANSLATION_CONTEXT_SENTENCES = 2
 interface UseLiveRecordingOptions {
   initialSourceLang?: string | null
   initialTranslateLang?: 'en' | 'fr' | 'vi' | null
+  initialAudioSource?: AudioSource
 }
 
 export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRecordingReturn {
-  const { initialSourceLang = 'en', initialTranslateLang = 'vi' } = opts
+  const { initialSourceLang = 'en', initialTranslateLang = 'vi', initialAudioSource = 'mic' } = opts
+  const [audioSource, setAudioSource] = useState<AudioSource>(initialAudioSource)
+  const audioSourceRef = useRef<AudioSource>(initialAudioSource)
+  function handleSetAudioSource(source: AudioSource) {
+    audioSourceRef.current = source
+    setAudioSource(source)
+  }
+  /** Mic and/or system-audio streams, stopped when recording ends */
+  const streamsRef = useRef<MediaStream[]>([])
 
   const [status, setStatus] = useState<RecordingStatus>('idle')
   const [lines, setLines] = useState<LiveTranscriptLine[]>([])
@@ -241,6 +254,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
 
   function cleanup() {
     intentionalCloseRef.current = true
+    stopStreams(streamsRef.current)
+    streamsRef.current = []
     scriptProcessorRef.current?.disconnect()
     mediaRecorderRef.current?.stop()
     if (audioContextRef.current?.state !== 'closed') {
@@ -354,22 +369,25 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
       setIsPaused(false)
 
       // ── Capture audio ────────────────────────────────────────────────────────
-      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      const streams = await openAudioStreams(audioSourceRef.current)
+      streamsRef.current = streams
 
       // Run the audio graph at 16kHz so the browser resamples with a proper filter.
       // Our downsample() just drops samples (no filter), which smears consonants and tones.
       const ctx = new AudioContext({ sampleRate: STT_SAMPLE_RATE })
       audioContextRef.current = ctx
 
-      const micSource = ctx.createMediaStreamSource(micStream)
+      // Mix every source (mic, system sound) into one signal
+      const mixer = ctx.createGain()
+      for (const stream of streams) ctx.createMediaStreamSource(stream).connect(mixer)
 
-      // Analyser for waveform (on mic)
+      // Analyser for waveform (on the mix)
       const analyser = ctx.createAnalyser()
       analyser.fftSize = 256
       analyserRef.current = analyser
-      micSource.connect(analyser)
+      mixer.connect(analyser)
 
-      const finalSource: AudioNode = micSource
+      const finalSource: AudioNode = mixer
 
       // ── ScriptProcessorNode → PCM Int16 → WebSocket (for AssemblyAI realtime)
       // ScriptProcessorNode is deprecated but AudioWorklet requires a separate file
@@ -463,6 +481,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     }
     scriptProcessorRef.current?.disconnect()
     mediaRecorderRef.current?.stop()
+    stopStreams(streamsRef.current)
+    streamsRef.current = []
     if (timerRef.current) clearInterval(timerRef.current)
     if (levelAnimRef.current) cancelAnimationFrame(levelAnimRef.current)
     setAudioLevel(0)
@@ -487,6 +507,7 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     audioLevel, duration, recordedDuration, translateLang,
     setTranslateLang: handleSetTranslateLang,
     sourceLang, setSourceLang: handleSetSourceLang,
+    audioSource, setAudioSource: handleSetAudioSource,
     speakersExpected, setSpeakersExpected: handleSetSpeakersExpected,
     isPaused, togglePause,
     startRecording, stopRecording, downloadAudio,

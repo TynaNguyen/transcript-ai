@@ -11,7 +11,7 @@
 
 import {
   app, BrowserWindow, shell, dialog, utilityProcess,
-  Tray, Menu, nativeImage, screen, ipcMain,
+  Tray, Menu, nativeImage, screen, ipcMain, session, desktopCapturer,
 } from 'electron'
 import type { UtilityProcess, NativeImage } from 'electron'
 import { autoUpdater } from 'electron-updater'
@@ -328,11 +328,35 @@ function setupAutoUpdater() {
   autoUpdater.checkForUpdatesAndNotify().catch(() => { /* no network — silent */ })
 }
 
+// ── System audio (what the computer plays: Teams, Zoom, YouTube) ─────────────
+
+/**
+ * The recorder asks for system audio with getDisplayMedia(). We answer without a
+ * picker: the first screen as video (the page drops it at once) plus 'loopback',
+ * the sound the computer is playing. Electron 31 supports loopback only on Windows;
+ * macOS needs a newer Electron (CoreAudio tap, macOS 14.2+), so it is not offered there.
+ */
+function setupSystemAudioCapture() {
+  if (process.platform !== 'win32') return
+  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+    desktopCapturer.getSources({ types: ['screen'] })
+      .then((sources) => {
+        const screenSource = sources[0]
+        callback(screenSource ? { video: screenSource, audio: 'loopback' } : {})
+      })
+      .catch((err: unknown) => {
+        console.error('[desktop] System audio capture failed:', err)
+        callback({})
+      })
+  })
+}
+
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
   try {
     await startServer()
+    setupSystemAudioCapture()
     createWindow()
     createTray()
     if (!DEV) setupAutoUpdater()

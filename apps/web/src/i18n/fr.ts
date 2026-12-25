@@ -2,6 +2,13 @@ import type { MessageKey } from './en.js'
 
 /** Français — must have every key in en.ts (TypeScript checks this). */
 export const fr: Record<MessageKey, string> = {
+  "audio.hint": "Le son de l'ordinateur est ce que jouent Teams, Zoom ou YouTube. Avec les deux, portez un casque pour ne pas enregistrer les voix deux fois.",
+  "audio.mic": "Micro",
+  "audio.micAndSystem": "Micro + son de l'ordinateur",
+  "audio.source": "Écouter",
+  "audio.system": "Son de l'ordinateur seul",
+  "audio.unavailable": "Impossible d'enregistrer le son de l'ordinateur. Dans Chrome, cochez « Partager l'audio du système » en choisissant l'écran. Dans l'app, redémarrez-la puis réessayez.",
+  "audio.windowsOnly": "L'enregistrement du son de l'ordinateur n'est disponible que sous Windows pour l'instant. Sur Mac, seul le micro est utilisé.",
   "common.auto": "Auto",
   "common.off": "Désactivé",
   "common.somethingWrong": "Une erreur s'est produite",
@@ -111,6 +118,7 @@ export const fr: Record<MessageKey, string> = {
   "sessions.selected": "{n} sélectionnée(s)",
   "settings.apiKeys": "Clés API",
   "settings.apiKeysDetail": "Stockées uniquement sur cette machine. Envoyées seulement au fournisseur d'IA concerné quand vous utilisez l'app.",
+  "settings.defaultAudioSource": "Source audio par défaut",
   "settings.defaultSpoken": "Langue parlée par défaut",
   "settings.defaultTranslate": "Langue de traduction par défaut",
   "settings.geminiKey": "Clé API Google Gemini (obligatoire)",

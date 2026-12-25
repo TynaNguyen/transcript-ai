@@ -17,7 +17,7 @@ Speech in, text out. Record meetings, import videos/PDFs/web pages — get insta
 
 ## Features
 
-- **Live recording** — real-time transcript, sentence-by-sentence translation (Vietnamese, English, French), pause, change language mid-meeting
+- **Live recording** — real-time transcript, sentence-by-sentence translation (Vietnamese, English, French), pause, change language mid-meeting, record the computer's sound (Teams, Zoom) on Windows
 - **Import sources** — YouTube, PDF, website, video/audio files
 - **AI reports** — meeting minutes, action items, key takeaways
 - **Chat** — ask questions about the transcript
