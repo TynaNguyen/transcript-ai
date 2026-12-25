@@ -17,7 +17,7 @@ Speech in, text out. Record meetings, import videos/PDFs/web pages — get insta
 
 ## Features
 
-- **Live recording** — real-time transcript, sentence-by-sentence translation (Vietnamese, English, French), pause, change language mid-meeting, record the computer's sound (Teams, Zoom) on Windows
+- **Live recording** — real-time transcript, sentence-by-sentence translation (Vietnamese, English, French), pause, change language mid-meeting, record the computer's sound (Teams, Zoom) on Windows and macOS 14.2+
 - **Import sources** — YouTube, PDF, website, video/audio files
 - **AI reports** — meeting minutes, action items, key takeaways
 - **Chat** — ask questions about the transcript
@@ -37,7 +37,7 @@ Speech in, text out. Record meetings, import videos/PDFs/web pages — get insta
 ## For developers — run from source
 
 ```bash
-# Prerequisites: Node.js 20+, npm 10+
+# Prerequisites: Node.js 22.12+, npm 10+
 
 # 1. Install dependencies
 npm install

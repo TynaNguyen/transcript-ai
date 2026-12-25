@@ -182,6 +182,11 @@ function stopServer() {
   }
 }
 
+/** Facts the page can't find out by itself; read in preload.ts */
+function preloadArguments(): string[] {
+  return supportsSystemAudio() ? ['--relay-system-audio'] : []
+}
+
 // ── Main window ───────────────────────────────────────────────────────────────
 
 function createWindow(initialUrl?: string) {
@@ -195,6 +200,8 @@ function createWindow(initialUrl?: string) {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
+      preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: preloadArguments(),
     },
   })
 
@@ -254,6 +261,7 @@ function createCompactWindow() {
       contextIsolation: true,
       sandbox: true,
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: preloadArguments(),
     },
   })
 
@@ -330,23 +338,38 @@ function setupAutoUpdater() {
 
 // ── System audio (what the computer plays: Teams, Zoom, YouTube) ─────────────
 
+/** Windows: always. macOS: 14.2+, where Chromium records system sound with a CoreAudio tap. */
+function supportsSystemAudio(): boolean {
+  if (process.platform === 'win32') return true
+  if (process.platform !== 'darwin') return false
+  const [major = 0, minor = 0] = process.getSystemVersion().split('.').map(Number)
+  return major > 14 || (major === 14 && minor >= 2)
+}
+
 /**
  * The recorder asks for system audio with getDisplayMedia(). We answer without a
- * picker: the first screen as video (the page drops it at once) plus 'loopback',
- * the sound the computer is playing. Electron 31 supports loopback only on Windows;
- * macOS needs a newer Electron (CoreAudio tap, macOS 14.2+), so it is not offered there.
+ * picker: 'loopback' (the sound the computer is playing) plus a video source, which
+ * the API requires and the page drops at once.
+ *
+ * macOS: the video source is our own window, not the screen. Listing screens would
+ * also ask for the Screen Recording permission, which we don't need; this way macOS
+ * only asks for "System Audio Recording" (NSAudioCaptureUsageDescription).
  */
 function setupSystemAudioCapture() {
-  if (process.platform !== 'win32') return
-  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+  if (!supportsSystemAudio()) return
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    if (process.platform === 'darwin') {
+      callback(request.frame ? { video: request.frame, audio: 'loopback' } : null)
+      return
+    }
     desktopCapturer.getSources({ types: ['screen'] })
       .then((sources) => {
         const screenSource = sources[0]
-        callback(screenSource ? { video: screenSource, audio: 'loopback' } : {})
+        callback(screenSource ? { video: screenSource, audio: 'loopback' } : null)
       })
       .catch((err: unknown) => {
         console.error('[desktop] System audio capture failed:', err)
-        callback({})
+        callback(null)
       })
   })
 }

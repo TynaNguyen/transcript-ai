@@ -1,6 +1,6 @@
 {
   "name": "transcript-ai-desktop",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Relay: live meeting transcripts and translation (Vietnamese, English, French)",
   "homepage": "https://github.com/TynaNguyen/transcript-ai",
   "author": {
@@ -22,9 +22,8 @@
     "electron-updater": "^6.8.9"
   },
   "devDependencies": {
-    "@types/electron": "^1.6.10",
-    "electron": "31.0.0",
-    "electron-builder": "24.13.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "typescript": "^5.4.5"
   },
   "build": {
@@ -74,7 +73,13 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "identity": "-",
+      "minimumSystemVersion": "13.0",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Relay uses the microphone to write down what you say.",
+        "NSAudioCaptureUsageDescription": "Relay records the sound your Mac plays (Teams, Zoom, YouTube) to write it down and translate it."
+      }
     },
     "linux": {
       "target": [

@@ -3,12 +3,14 @@ import type { MessageKey } from './en.js'
 /** Français — must have every key in en.ts (TypeScript checks this). */
 export const fr: Record<MessageKey, string> = {
   "audio.hint": "Le son de l'ordinateur est ce que jouent Teams, Zoom ou YouTube. Avec les deux, portez un casque pour ne pas enregistrer les voix deux fois.",
+  "audio.lost": "Le son de l'ordinateur n'est plus enregistré. Arrêtez puis relancez l'enregistrement.",
   "audio.mic": "Micro",
   "audio.micAndSystem": "Micro + son de l'ordinateur",
+  "audio.notSupported": "Pour enregistrer le son de l'ordinateur, il faut l'app Relay sous Windows, ou sur un Mac avec macOS 14.2 ou plus récent. Ici, seul le micro est utilisé.",
   "audio.source": "Écouter",
   "audio.system": "Son de l'ordinateur seul",
   "audio.unavailable": "Impossible d'enregistrer le son de l'ordinateur. Dans Chrome, cochez « Partager l'audio du système » en choisissant l'écran. Dans l'app, redémarrez-la puis réessayez.",
-  "audio.windowsOnly": "L'enregistrement du son de l'ordinateur n'est disponible que sous Windows pour l'instant. Sur Mac, seul le micro est utilisé.",
+  "audio.unavailableMac": "macOS bloque le son de l'ordinateur. Ouvrez Réglages Système > Confidentialité et sécurité > Enregistrement de l'écran et de l'audio du système, activez Relay dans la partie réservée à l'audio du système, puis quittez Relay et rouvrez-la.",
   "common.auto": "Auto",
   "common.off": "Désactivé",
   "common.somethingWrong": "Une erreur s'est produite",

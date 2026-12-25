@@ -41,7 +41,7 @@ export default function LiveRecordingPage() {
     translateLang, setTranslateLang, sourceLang, setSourceLang,
     speakersExpected, setSpeakersExpected, isPaused, togglePause,
     startRecording, stopRecording, downloadAudio,
-    audioSource, setAudioSource,
+    audioSource, setAudioSource, systemAudioLost,
   } = useLiveRecording({
     initialSourceLang: defaultSourceLang,
     initialTranslateLang: defaultTranslateLang,
@@ -115,6 +115,11 @@ export default function LiveRecordingPage() {
                 </button>
               </div>
             </div>
+            {systemAudioLost && (
+              <p className="flex items-center gap-2 text-small text-amber-700 bg-amber-50 rounded-md px-3 py-2 mt-4 flex-none">
+                <AlertCircle size={15} className="shrink-0" />{t('audio.lost')}
+              </p>
+            )}
             <p className="text-tiny text-text-3 uppercase tracking-wide font-medium pt-5 pb-3 flex-none">
               {t('live.transcriptHeading')}
             </p>
@@ -173,7 +178,7 @@ export default function LiveRecordingPage() {
                     <p className="text-tiny text-text-3 mt-1">{t('audio.hint')}</p>
                   </>
                 ) : (
-                  <p className="text-small text-text-3">{t('audio.windowsOnly')}</p>
+                  <p className="text-small text-text-3">{t('audio.notSupported')}</p>
                 )}
               </div>
 
@@ -227,7 +232,7 @@ export default function LiveRecordingPage() {
                 <div>
                   <p className="text-body font-medium text-red-700">{t('live.failed')}</p>
                   <p className="text-small text-red-600 mt-1">
-                    {errorMessage === SYSTEM_AUDIO_UNAVAILABLE ? t('audio.unavailable') : errorMessage}
+                    {errorMessage === SYSTEM_AUDIO_UNAVAILABLE ? t(window.relayDesktop?.platform === 'darwin' ? 'audio.unavailableMac' : 'audio.unavailable') : errorMessage}
                   </p>
                   <button onClick={() => window.location.reload()} className="btn-secondary mt-4 text-small py-2">
                     {t('common.tryAgain')}

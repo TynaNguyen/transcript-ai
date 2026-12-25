@@ -3,12 +3,14 @@ import type { MessageKey } from './en.js'
 /** Tiếng Việt — must have every key in en.ts (TypeScript checks this). */
 export const vi: Record<MessageKey, string> = {
   "audio.hint": "Âm thanh máy là tiếng phát ra từ Teams, Zoom hay YouTube. Khi chọn cả hai, nên đeo tai nghe để giọng không bị thu hai lần.",
+  "audio.lost": "App không còn thu được âm thanh máy. Hãy dừng rồi ghi lại để thu tiếp.",
   "audio.mic": "Micro",
   "audio.micAndSystem": "Micro + âm thanh máy",
+  "audio.notSupported": "Muốn thu âm thanh máy, cần dùng app Relay trên Windows hoặc trên Mac từ macOS 14.2 trở lên. Ở đây app chỉ dùng micro.",
   "audio.source": "Nguồn âm thanh",
   "audio.system": "Chỉ âm thanh máy",
   "audio.unavailable": "Không thu được âm thanh máy. Nếu dùng Chrome, hãy tick \"Share system audio\" khi chọn màn hình. Nếu dùng app, hãy mở lại app rồi thử lại.",
-  "audio.windowsOnly": "Thu âm thanh máy hiện chỉ có trên Windows. Trên Mac, app chỉ dùng micro.",
+  "audio.unavailableMac": "macOS đang chặn âm thanh máy. Mở Cài đặt hệ thống > Quyền riêng tư & Bảo mật > mục ghi màn hình và âm thanh hệ thống (Screen & System Audio Recording), bật Relay ở phần chỉ ghi âm thanh hệ thống, rồi thoát hẳn Relay và mở lại.",
   "common.auto": "Tự động",
   "common.off": "Tắt",
   "common.somethingWrong": "Đã có lỗi xảy ra",

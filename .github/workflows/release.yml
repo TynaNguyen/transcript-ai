@@ -18,11 +18,11 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install all workspace dependencies
@@ -40,6 +40,25 @@ jobs:
 
       - name: Create .env placeholder (API keys now stored in ~/.transcript-ai/settings.json)
         run: echo "" > .env
+
+      # Nothing is published for macOS unless the packaged app is signed, has the
+      # permission texts and really starts (catches "can't be opened" crashes)
+      - name: Smoke test the macOS app
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop
+        run: |
+          npx tsc
+          npx electron-builder --mac --arm64 --dir --publish never
+          APP="release/mac-arm64/Relay.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          /usr/libexec/PlistBuddy -c "Print :NSAudioCaptureUsageDescription" "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$APP/Contents/Info.plist"
+          "$APP/Contents/MacOS/Relay" > smoke.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:3001/health; then echo " Relay started"; pkill -x Relay || true; exit 0; fi
+            sleep 1
+          done
+          echo "Relay did not start"; cat smoke.log; exit 1
 
       - name: Build & publish Electron app
         working-directory: apps/desktop

@@ -6,3 +6,9 @@ contextBridge.exposeInMainWorld('electronCompact', {
     ipcRenderer.send('compact-open-report', { sessionId, reportId }),
   openMainApp: () => ipcRenderer.send('open-main-app'),
 })
+
+contextBridge.exposeInMainWorld('relayDesktop', {
+  platform: process.platform,
+  /** This computer can record the sound it plays (decided in main.ts) */
+  systemAudio: process.argv.includes('--relay-system-audio'),
+})

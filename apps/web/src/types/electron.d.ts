@@ -5,6 +5,11 @@ declare global {
       openReport: (sessionId: string, reportId: string) => void
       openMainApp: () => void
     }
+    /** Set in the desktop app only, not in a browser */
+    relayDesktop?: {
+      platform: string
+      systemAudio: boolean
+    }
   }
 }
 

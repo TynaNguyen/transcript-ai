@@ -5,7 +5,7 @@ import { useLiveRecording } from '../hooks/useLiveRecording.js'
 import { useAppSettings } from '../App.js'
 import LiveTranscriptFeed from '../components/LiveTranscriptFeed.js'
 import PauseButton from '../components/PauseButton.js'
-import { canCaptureSystemAudio } from '../hooks/audio-capture.js'
+import { canCaptureSystemAudio, SYSTEM_AUDIO_UNAVAILABLE } from '../hooks/audio-capture.js'
 import { useT } from '../i18n/index.js'
 import { languageName } from '../i18n/language-names.js'
 
@@ -186,7 +186,11 @@ export default function CompactRecordingPage() {
         {/* Error */}
         {status === 'error' && (
           <div className="p-4 flex items-center gap-3">
-            <p className="text-small text-red-600 flex-1">{errorMessage}</p>
+            <p className="text-small text-red-600 flex-1">
+              {errorMessage === SYSTEM_AUDIO_UNAVAILABLE
+                ? t(window.relayDesktop?.platform === 'darwin' ? 'audio.unavailableMac' : 'audio.unavailable')
+                : errorMessage}
+            </p>
             <button onClick={() => window.location.reload()} className="text-tiny text-text-2 underline shrink-0">
               {t('common.tryAgain')}
             </button>

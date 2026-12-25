@@ -326,7 +326,7 @@ export default function SettingsPage() {
                 onChange={(v) => updateLiveRecording('defaultAudioSource', v)}
               />
             ) : (
-              <p className="text-tiny text-text-3">{t('audio.windowsOnly')}</p>
+              <p className="text-tiny text-text-3">{t('audio.notSupported')}</p>
             )}
           </div>
 

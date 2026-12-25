@@ -1,12 +1,14 @@
 /** English — source of truth for message keys. Add new keys here first. */
 export const en = {
   "audio.hint": "Computer sound is what Teams, Zoom or YouTube plays. With both on, wear headphones so voices are not recorded twice.",
+  "audio.lost": "The computer's sound is no longer being recorded. Stop and start again to get it back.",
   "audio.mic": "Microphone",
   "audio.micAndSystem": "Microphone + computer sound",
+  "audio.notSupported": "Recording the computer's sound needs the Relay app on Windows, or on a Mac with macOS 14.2 or later. Here, only the microphone is used.",
   "audio.source": "Listen to",
   "audio.system": "Computer sound only",
   "audio.unavailable": "Could not record the computer's sound. In Chrome, tick \"Share system audio\" when you choose the screen. In the app, restart it and try again.",
-  "audio.windowsOnly": "Recording the computer's sound is available on Windows for now. On Mac, only the microphone is used.",
+  "audio.unavailableMac": "macOS is blocking the computer's sound. Open System Settings > Privacy & Security > Screen & System Audio Recording, turn on Relay under \"System Audio Recording Only\", then quit Relay and open it again.",
   "common.auto": "Auto",
   "common.off": "Off",
   "common.somethingWrong": "Something went wrong",

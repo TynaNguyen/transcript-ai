@@ -2,9 +2,9 @@
  * Opens the audio the recorder listens to: the microphone, the sound the computer
  * plays (Teams, Zoom, YouTube…), or both.
  *
- * System audio comes from getDisplayMedia(). In the Windows desktop app, Electron's
- * main process answers it with 'loopback' (no picker); in Chrome on Windows the user
- * picks a screen and ticks "Share system audio". Not offered on macOS yet.
+ * System audio comes from getDisplayMedia(). In the desktop app (Windows, macOS 14.2+)
+ * Electron's main process answers it with 'loopback' (no picker); in Chrome on Windows
+ * the user picks a screen and ticks "Share system audio".
  */
 import type { AudioSource } from '@transcript/shared'
 
@@ -12,14 +12,35 @@ import type { AudioSource } from '@transcript/shared'
 export const SYSTEM_AUDIO_UNAVAILABLE = 'SYSTEM_AUDIO_UNAVAILABLE'
 
 export function canCaptureSystemAudio(): boolean {
+  if (window.relayDesktop) return window.relayDesktop.systemAudio
   return /Windows/i.test(navigator.userAgent) && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+}
+
+/** How long to watch a new system-audio track for macOS ending it (permission missing) */
+const TRACK_CHECK_MS = 800
+
+/**
+ * Without the "System Audio Recording" permission macOS reports no error: the track
+ * is just created dead, or ends right away. Resolves true if the track stays alive.
+ */
+function staysLive(track: MediaStreamTrack): Promise<boolean> {
+  if (track.readyState === 'ended') return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const onEnded = () => { clearTimeout(timer); resolve(false) }
+    const timer = setTimeout(() => {
+      track.removeEventListener('ended', onEnded)
+      resolve(track.readyState === 'live')
+    }, TRACK_CHECK_MS)
+    track.addEventListener('ended', onEnded, { once: true })
+  })
 }
 
 export function stopStreams(streams: MediaStream[]): void {
   for (const stream of streams) for (const track of stream.getTracks()) track.stop()
 }
 
-export async function openAudioStreams(source: AudioSource): Promise<MediaStream[]> {
+/** `onSystemAudioLost` runs if the computer's sound stops being recorded later on */
+export async function openAudioStreams(source: AudioSource, onSystemAudioLost: () => void): Promise<MediaStream[]> {
   const streams: MediaStream[] = []
   try {
     if (source !== 'system') {
@@ -35,8 +56,11 @@ export async function openAudioStreams(source: AudioSource): Promise<MediaStream
         track.stop()
         display.removeTrack(track)
       }
-      if (display.getAudioTracks().length === 0) throw new Error(SYSTEM_AUDIO_UNAVAILABLE)
       streams.push(display)
+      const track = display.getAudioTracks()[0]
+      if (!track || !(await staysLive(track))) throw new Error(SYSTEM_AUDIO_UNAVAILABLE)
+      // Not fired when we stop the track ourselves
+      track.addEventListener('ended', onSystemAudioLost, { once: true })
     }
     return streams
   } catch (err) {

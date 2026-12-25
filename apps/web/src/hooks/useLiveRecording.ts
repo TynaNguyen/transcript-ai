@@ -43,6 +43,7 @@ interface UseLiveRecordingReturn {
   setSourceLang: (lang: string | null) => void
   audioSource: AudioSource
   setAudioSource: (source: AudioSource) => void
+  systemAudioLost: boolean
   /** Number of people speaking, null = let the model decide */
   speakersExpected: number | null
   setSpeakersExpected: (n: number | null) => void
@@ -92,6 +93,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     audioSourceRef.current = source
     setAudioSource(source)
   }
+  /** The computer's sound stopped being recorded in the middle of a session */
+  const [systemAudioLost, setSystemAudioLost] = useState(false)
   /** Mic and/or system-audio streams, stopped when recording ends */
   const streamsRef = useRef<MediaStream[]>([])
 
@@ -369,7 +372,8 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
       setIsPaused(false)
 
       // ── Capture audio ────────────────────────────────────────────────────────
-      const streams = await openAudioStreams(audioSourceRef.current)
+      setSystemAudioLost(false)
+      const streams = await openAudioStreams(audioSourceRef.current, () => setSystemAudioLost(true))
       streamsRef.current = streams
 
       // Run the audio graph at 16kHz so the browser resamples with a proper filter.
@@ -507,7 +511,7 @@ export function useLiveRecording(opts: UseLiveRecordingOptions = {}): UseLiveRec
     audioLevel, duration, recordedDuration, translateLang,
     setTranslateLang: handleSetTranslateLang,
     sourceLang, setSourceLang: handleSetSourceLang,
-    audioSource, setAudioSource: handleSetAudioSource,
+    audioSource, setAudioSource: handleSetAudioSource, systemAudioLost,
     speakersExpected, setSpeakersExpected: handleSetSpeakersExpected,
     isPaused, togglePause,
     startRecording, stopRecording, downloadAudio,

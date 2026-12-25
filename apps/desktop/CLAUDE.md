@@ -96,3 +96,7 @@ GitHub Actions (`.github/workflows/release.yml`) trigger khi push tag `v*`:
 **Stale .js artifacts:** Không được chạy `tsc` trong `apps/web/` mà thiếu `noEmit: true` — sẽ sinh `.js` cạnh `.tsx`, Vite load nhầm file cũ → blank screen. `apps/web/tsconfig.json` đã có `"noEmit": true`.
 
 **Stale .js trong `packages/shared/src/`:** thư mục này có sẵn `.js` biên dịch nằm cạnh `.ts`, và Vite/tsx đọc file `.js` đó. Sửa type/constant trong shared mà không biên dịch lại thì app trắng trang (export mới không tồn tại). Sau khi sửa shared, chạy: `cd packages/shared && npx tsc -p . --outDir src`.
+
+**Chữ ký trên Mac (`mac.identity: "-"`):** app được ký ad-hoc (tự ký, không có tài khoản Apple Developer), bắt buộc kèm entitlement `disable-library-validation`, thiếu là app crash lúc mở. Hệ quả: mỗi bản mới có chữ ký khác nên macOS có thể hỏi lại quyền micro và âm thanh hệ thống. CI mở thử app trên Mac trước khi publish (bước "Smoke test the macOS app").
+
+**Electron 45:** cần macOS 13+ và Node 22.12+ khi build. `npm install` không tải Electron nữa, lần chạy đầu tiên mới tải.
